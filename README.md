@@ -29,6 +29,10 @@ SyncBoost can't make a weak phone faster, and it won't promise extra FPS. It fre
 
 To get an APK to install by hand, choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
 
+## Get the APK from GitHub
+
+Every push to `main` builds the app automatically. Open the **Actions** tab, click the latest **Build APK** run, and download **SyncBoost-debug-apk** from the Artifacts section. Unzip it and install the APK on your phone. You can also start a build by hand with **Run workflow**.
+
 ## App icon
 
 The app name shown under the icon is set in `app/src/main/res/values/strings.xml` (`app_name`).
