@@ -1,23 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
-
-    <queries>
-        <!-- Lets the app see apps that have a launcher icon, without the
-             broad QUERY_ALL_PACKAGES permission. -->
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <package android:name="com.tencent.ig" />
-        <package android:name="com.pubg.krmobile" />
-        <package android:name="com.vng.pubgmobile" />
-        <package android:name="com.rekoo.pubgm" />
-        <package android:name="com.pubg.imobile" />
-        <package android:name="com.tencent.iglite" />
-    </queries>
+    <!-- No permissions: the app only plays the intro and the animated background. -->
 
     <application
         android:allowBackup="false"
@@ -27,20 +11,15 @@
         android:theme="@style/Theme.SyncBoost">
 
         <activity
-            android:name=".SplashActivity"
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
             android:exported="true"
-            android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.SyncBoost.Splash">
+            android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name=".MainActivity"
-            android:exported="false"
-            android:screenOrientation="sensorLandscape" />
 
     </application>
 

@@ -1,173 +1,103 @@
 package com.syncboost.app
 
+import android.os.Build
 import android.os.Bundle
-import android.widget.TextView
-import android.widget.Toast
+import android.view.Choreographer
+import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
-import java.util.Locale
-import java.util.concurrent.Executors
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
-class MainActivity : AppCompatActivity() {
+/** Timing of the opening, shared by the views. */
+object IntroTiming {
+    /** The logo animation: it builds up over this long. */
+    const val INTRO_SECONDS = 3f
 
-    private val executor = Executors.newSingleThreadExecutor()
+    /** After the intro the logo fades away over this long and only the background is left. */
+    const val EXIT_SECONDS = 0.7f
+}
 
-    private lateinit var tvGame: TextView
-    private lateinit var tvRam: TextView
-    private lateinit var tvTemp: TextView
-    private lateinit var tvBattery: TextView
-    private lateinit var tvPing: TextView
-    private lateinit var tvLog: TextView
-    private lateinit var btnPlay: MaterialButton
-    private lateinit var btnBoost: MaterialButton
-    private lateinit var btnDnd: MaterialButton
+/**
+ * The only screen. Fullscreen, landscape. One clock drives both views so the logo and
+ * the 3D background always stay in sync.
+ */
+class MainActivity : AppCompatActivity(), Choreographer.FrameCallback {
+
+    private lateinit var background: BoostBackgroundView
+    private lateinit var wordmark: WordmarkView
+
+    private var running = false
+    private var lastFrameNanos = 0L
+    private var elapsed = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterFullscreen()
         setContentView(R.layout.activity_main)
-
-        tvGame = findViewById(R.id.tvGame)
-        tvRam = findViewById(R.id.tvRam)
-        tvTemp = findViewById(R.id.tvTemp)
-        tvBattery = findViewById(R.id.tvBattery)
-        tvPing = findViewById(R.id.tvPing)
-        tvLog = findViewById(R.id.tvLog)
-        btnPlay = findViewById(R.id.btnPlay)
-        btnBoost = findViewById(R.id.btnBoost)
-        btnDnd = findViewById(R.id.btnDnd)
-
-        btnPlay.setOnClickListener { runBoost(launchAfter = true) }
-        btnBoost.setOnClickListener { runBoost(launchAfter = false) }
-        btnDnd.setOnClickListener { onDndClicked() }
-
-        tvPing.text = "Ping: tap Boost to test"
+        background = findViewById(R.id.boostBackground)
+        wordmark = findViewById(R.id.wordmark)
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
-        refreshDndButton()
+        running = true
+        lastFrameNanos = 0L
+        Choreographer.getInstance().postFrameCallback(this)
     }
 
-    override fun onDestroy() {
-        executor.shutdownNow()
-        super.onDestroy()
+    override fun onPause() {
+        running = false
+        Choreographer.getInstance().removeFrameCallback(this)
+        super.onPause()
     }
 
-    // ---- Status card -------------------------------------------------------------
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
 
-    private fun refreshStatus() {
-        val installed = GameLauncher.findInstalled(this)
-        tvGame.text = if (installed != null) {
-            "Game: ${GameLauncher.label(this, installed)}"
+    override fun doFrame(frameTimeNanos: Long) {
+        if (!running) return
+
+        val dt = if (lastFrameNanos == 0L) {
+            0f
         } else {
-            "Game: PUBG Mobile not found"
+            ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
         }
+        lastFrameNanos = frameTimeNanos
+        elapsed += dt
 
-        val ram = DeviceStatus.ram(this)
-        tvRam.text = String.format(
-            Locale.US, "Free RAM: %.1f GB of %.1f GB",
-            ram.availMb / 1024f, ram.totalMb / 1024f
+        background.update(dt, elapsed)
+        wordmark.setProgress((elapsed / IntroTiming.INTRO_SECONDS).coerceIn(0f, 1f))
+        wordmark.setExit(
+            ((elapsed - IntroTiming.INTRO_SECONDS) / IntroTiming.EXIT_SECONDS).coerceIn(0f, 1f)
         )
 
-        val battery = DeviceStatus.battery(this)
-        tvTemp.text = String.format(
-            Locale.US, "Temperature: %.1f°C (%s)",
-            battery.tempC, DeviceStatus.heatLabel(battery.tempC)
-        )
-        val chargingNote = if (battery.charging) " (charging)" else ""
-        tvBattery.text = "Battery: ${battery.percent}%$chargingNote"
+        Choreographer.getInstance().postFrameCallback(this)
     }
 
-    private fun refreshDndButton() {
-        btnDnd.text = when {
-            !DndController.hasAccess(this) -> "Allow Do Not Disturb access"
-            DndController.isOn(this) -> "Turn Do Not Disturb off"
-            else -> "Turn Do Not Disturb on"
+    private fun enterFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // Draw under the camera notch / cut-out too, so nothing is left black.
+            val params = window.attributes
+            params.layoutInDisplayCutoutMode =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            window.attributes = params
         }
+        hideSystemBars()
     }
 
-    private fun setBusy(busy: Boolean) {
-        btnPlay.isEnabled = !busy
-        btnBoost.isEnabled = !busy
-    }
-
-    // ---- Actions -----------------------------------------------------------------
-
-    private fun onDndClicked() {
-        if (!DndController.hasAccess(this)) {
-            Toast.makeText(
-                this, "Turn on access for SyncBoost, then come back.", Toast.LENGTH_LONG
-            ).show()
-            DndController.openAccessSettings(this)
-            return
-        }
-        DndController.set(this, !DndController.isOn(this))
-        refreshDndButton()
-    }
-
-    private fun runBoost(launchAfter: Boolean) {
-        setBusy(true)
-        tvLog.text = "Boosting…"
-        tvPing.text = "Ping: testing…"
-
-        executor.execute {
-            val result = BoostEngine.boost(applicationContext)
-            val ping = PingChecker.measure()
-
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                setBusy(false)
-                refreshStatus()
-                showPing(ping)
-                tvLog.text = buildSummary(result, ping)
-                if (launchAfter) launchGame()
-            }
-        }
-    }
-
-    private fun showPing(ping: Int?) {
-        tvPing.text = if (ping == null) {
-            "Ping: no connection"
-        } else {
-            "Ping: $ping ms (${PingChecker.label(ping)})"
-        }
-    }
-
-    private fun buildSummary(result: BoostEngine.Result, ping: Int?): String {
-        val lines = mutableListOf<String>()
-        lines.add("Asked ${result.appsAsked} background apps to stop.")
-        if (result.freedMb > 0) {
-            lines.add(
-                "Free RAM went from ${result.beforeMb} MB to ${result.afterMb} MB " +
-                    "(+${result.freedMb} MB)."
-            )
-        } else {
-            lines.add(
-                "Free RAM stayed at about ${result.afterMb} MB. " +
-                    "Android had probably already freed most of it."
-            )
-        }
-        if (ping == null) lines.add("No internet connection detected.")
-        if (DeviceStatus.isThrottling(this)) {
-            lines.add("Warning: your phone is already throttling from heat. Let it cool down.")
-        }
-        return lines.joinToString("\n")
-    }
-
-    private fun launchGame() {
-        // Silence notifications first, if the user has already allowed it.
-        val dndNote = if (DndController.hasAccess(this)) {
-            DndController.set(this, true)
-            refreshDndButton()
-            null
-        } else {
-            "Do Not Disturb is off. Tap the button below to allow it."
-        }
-        if (dndNote != null) tvLog.append("\n$dndNote")
-
-        if (!GameLauncher.launch(this)) {
-            Toast.makeText(this, "PUBG Mobile isn't installed.", Toast.LENGTH_LONG).show()
+    private fun hideSystemBars() {
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
 }
