@@ -29,6 +29,18 @@ SyncBoost can't make a weak phone faster, and it won't promise extra FPS. It fre
 
 To get an APK to install by hand, choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
 
+## App icon
+
+The app name shown under the icon is set in `app/src/main/res/values/strings.xml` (`app_name`).
+
+To use your own icon, replace this file with your PNG, keeping the exact same name:
+
+```
+app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+```
+
+Use a square PNG, 192 x 192 px, named `ic_launcher.png` (lowercase, no spaces). For the best look on every phone, you can instead right-click `res` in Android Studio and choose **New > Image Asset**, which makes all the sizes for you.
+
 ## Project layout
 
 ```
