@@ -4,6 +4,7 @@ A small Android game booster for **PUBG Mobile**. One tap clears background apps
 
 ## What it does
 
+- **Intro animation**: a 3 second landscape intro with an animated SyncBoost logo over a 3D boost tunnel. The whole app runs in landscape.
 - **Boost & launch PUBG**: stops background apps, tests your ping, turns on Do Not Disturb (if allowed), then opens PUBG Mobile.
 - **Boost only**: the same cleanup without launching the game.
 - **Status card**: free RAM, battery temperature, battery level, and ping.
@@ -45,10 +46,19 @@ app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
 Use a square PNG, 192 x 192 px, named `ic_launcher.png` (lowercase, no spaces). For the best look on every phone, you can instead right-click `res` in Android Studio and choose **New > Image Asset**, which makes all the sizes for you.
 
+## Intro font
+
+The intro logo uses a condensed system font. To use your own font, add a font file named `brand_font.ttf` (or `.otf`) to `app/src/main/res/font/`. It is picked up automatically.
+
+To change the intro length, edit `DURATION_MS` in `SplashActivity.kt`. To change the accent colour, edit `ACCENT` in `BoostBackgroundView.kt` and `WordmarkView.kt`.
+
 ## Project layout
 
 ```
 app/src/main/java/com/syncboost/app/
+  SplashActivity.kt        the 3 second intro
+  BoostBackgroundView.kt   3D boost tunnel background
+  WordmarkView.kt          animated SyncBoost logo
   MainActivity.kt    screen and button logic
   BoostEngine.kt     stops background apps, measures freed RAM
   GameLauncher.kt    finds and opens PUBG Mobile
@@ -62,10 +72,13 @@ app/src/main/java/com/syncboost/app/
 | Permission | Why |
 | --- | --- |
 | `KILL_BACKGROUND_PROCESSES` | Ask Android to stop background apps |
-| `QUERY_ALL_PACKAGES` | List installed apps and find PUBG Mobile |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Ping test |
+| `INTERNET` | Ping test |
 
-`QUERY_ALL_PACKAGES` is restricted on Google Play, so this version is meant for installing directly, not for a Play Store release.
+That is all. The app has no ads, no analytics, no accounts, and sends no personal data anywhere. The only network traffic is the ping test to Google (8.8.8.8) and Cloudflare (1.1.1.1).
+
+## Google Play Protect warning
+
+When you install the APK, Play Protect may say "App blocked to protect your device" or "unknown developer". That is normal for any app that isn't from the Play Store: the APK is built by GitHub and signed with a debug key, and Play Protect hasn't seen that key before. Tap **Install anyway** (the small text in the box). You can read every line of the code in this repo, and the APK is built straight from it by the **Build APK** workflow.
 
 ## Ideas for later
 

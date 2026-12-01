@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/splash_bg">
+
+    <com.syncboost.app.BoostBackgroundView
+        android:id="@+id/boostBackground"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <com.syncboost.app.WordmarkView
+        android:id="@+id/wordmark"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</FrameLayout>

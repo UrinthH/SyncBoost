@@ -15,9 +15,9 @@ object BoostEngine {
     }
 
     /**
-     * Asks Android to stop the background processes of every user-installed app
-     * (never system apps, never SyncBoost, never the game). This is blocking: call it
-     * from a background thread.
+     * Asks Android to stop the background processes of every user-installed app that has
+     * a launcher icon (never system apps, never SyncBoost, never the game). This is
+     * blocking: call it from a background thread.
      */
     fun boost(context: Context): Result {
         val before = DeviceStatus.ram(context).availMb
