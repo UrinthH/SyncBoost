@@ -2,18 +2,13 @@ package com.syncboost.app
 
 import android.animation.ValueAnimator
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.animation.doOnCancel
 import androidx.core.animation.doOnEnd
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 
-/** The 3 second intro. One animator drives both views, then it hands over to [MainActivity]. */
+/** The 3 second intro: just the animated logo on a plain dark screen. Then it opens [MainActivity]. */
 class SplashActivity : AppCompatActivity() {
 
     private var animator: ValueAnimator? = null
@@ -23,20 +18,14 @@ class SplashActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_splash)
-        enterFullscreen()
+        Fullscreen.enter(this)
 
-        val background = findViewById<BoostBackgroundView>(R.id.boostBackground)
         val wordmark = findViewById<WordmarkView>(R.id.wordmark)
-        background.durationSeconds = DURATION_MS / 1000f
 
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = DURATION_MS
             interpolator = LinearInterpolator()
-            addUpdateListener {
-                val t = it.animatedValue as Float
-                background.setProgress(t)
-                wordmark.setProgress(t)
-            }
+            addUpdateListener { wordmark.setProgress(it.animatedValue as Float) }
             doOnCancel { canceled = true }
             doOnEnd { if (!canceled) openMain() }
         }
@@ -54,6 +43,11 @@ class SplashActivity : AppCompatActivity() {
         super.onPause()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) Fullscreen.hideBars(this)
+    }
+
     override fun onDestroy() {
         canceled = true
         animator?.cancel()
@@ -67,21 +61,6 @@ class SplashActivity : AppCompatActivity() {
         startActivity(Intent(this, MainActivity::class.java))
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
         finish()
-    }
-
-    private fun enterFullscreen() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val params = window.attributes
-            params.layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            window.attributes = params
-        }
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
     }
 
     private companion object {

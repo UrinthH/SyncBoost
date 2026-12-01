@@ -1,52 +1,107 @@
 package com.syncboost.app
 
+import android.content.Context
 import android.os.Bundle
+import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSnapHelper
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.max
 
+/**
+ * The home screen: swipe through the games found on the phone, then tap Boost & Play.
+ * Games are detected automatically, nothing to add by hand.
+ */
 class MainActivity : AppCompatActivity() {
 
     private val executor = Executors.newSingleThreadExecutor()
+    private val prefs by lazy { getSharedPreferences("syncboost", Context.MODE_PRIVATE) }
 
-    private lateinit var tvGame: TextView
-    private lateinit var tvRam: TextView
-    private lateinit var tvTemp: TextView
-    private lateinit var tvBattery: TextView
-    private lateinit var tvPing: TextView
-    private lateinit var tvLog: TextView
+    private lateinit var root: View
+    private lateinit var content: View
+    private lateinit var background: BoostBackgroundView
+    private lateinit var recycler: RecyclerView
+    private lateinit var tvStats: TextView
+    private lateinit var tvGameName: TextView
+    private lateinit var tvEmpty: TextView
+    private lateinit var tvStatus: TextView
     private lateinit var btnPlay: MaterialButton
-    private lateinit var btnBoost: MaterialButton
     private lateinit var btnDnd: MaterialButton
+
+    private val layoutManager by lazy {
+        LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+    }
+    private val snapHelper = LinearSnapHelper()
+
+    private var games: List<GameApp> = emptyList()
+    private var selected = 0
+    private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        Fullscreen.enter(this)
 
-        tvGame = findViewById(R.id.tvGame)
-        tvRam = findViewById(R.id.tvRam)
-        tvTemp = findViewById(R.id.tvTemp)
-        tvBattery = findViewById(R.id.tvBattery)
-        tvPing = findViewById(R.id.tvPing)
-        tvLog = findViewById(R.id.tvLog)
+        root = findViewById(R.id.root)
+        content = findViewById(R.id.content)
+        background = findViewById(R.id.boostBackground)
+        recycler = findViewById(R.id.recycler)
+        tvStats = findViewById(R.id.tvStats)
+        tvGameName = findViewById(R.id.tvGameName)
+        tvEmpty = findViewById(R.id.tvEmpty)
+        tvStatus = findViewById(R.id.tvStatus)
         btnPlay = findViewById(R.id.btnPlay)
-        btnBoost = findViewById(R.id.btnBoost)
         btnDnd = findViewById(R.id.btnDnd)
 
-        btnPlay.setOnClickListener { runBoost(launchAfter = true) }
-        btnBoost.setOnClickListener { runBoost(launchAfter = false) }
-        btnDnd.setOnClickListener { onDndClicked() }
+        applyInsets()
 
-        tvPing.text = "Ping: tap Boost to test"
+        recycler.layoutManager = layoutManager
+        recycler.overScrollMode = View.OVER_SCROLL_NEVER
+        snapHelper.attachToRecyclerView(recycler)
+        recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                updateCarouselLook()
+                syncSelection()
+            }
+
+            override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) syncSelection()
+            }
+        })
+        recycler.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCarouselLook() }
+
+        btnPlay.isEnabled = false
+        btnPlay.setOnClickListener { play() }
+        btnDnd.setOnClickListener { onDndClicked() }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshStatus()
+        background.startCruise()
+        refreshStats()
         refreshDndButton()
+        loadGames()
+    }
+
+    override fun onPause() {
+        // Stop drawing while the screen isn't visible (for example, while the game is open).
+        background.stopCruise()
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) Fullscreen.hideBars(this)
     }
 
     override fun onDestroy() {
@@ -54,45 +109,113 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    // ---- Status card -------------------------------------------------------------
+    /** The app draws under the camera cut-out, so keep the content out from behind it. */
+    private fun applyInsets() {
+        val base = (16 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            content.setPadding(
+                max(base, bars.left), max(base, bars.top),
+                max(base, bars.right), max(base, bars.bottom)
+            )
+            insets
+        }
+    }
 
-    private fun refreshStatus() {
-        val installed = GameLauncher.findInstalled(this)
-        tvGame.text = if (installed != null) {
-            "Game: ${GameLauncher.label(this, installed)}"
-        } else {
-            "Game: PUBG Mobile not found"
+    // ---- Games -----------------------------------------------------------------------
+
+    private fun loadGames() {
+        executor.execute {
+            val found = GameDetector.find(applicationContext)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val same = found.map { it.packageName } == games.map { it.packageName }
+                if (!same || recycler.adapter == null && found.isNotEmpty()) showGames(found)
+            }
+        }
+    }
+
+    private fun showGames(found: List<GameApp>) {
+        games = found
+        val empty = found.isEmpty()
+        tvEmpty.visibility = if (empty) View.VISIBLE else View.GONE
+        recycler.visibility = if (empty) View.INVISIBLE else View.VISIBLE
+        btnPlay.isEnabled = !empty && !busy
+        tvGameName.text = ""
+        if (empty) {
+            recycler.adapter = null
+            return
         }
 
-        val ram = DeviceStatus.ram(this)
-        tvRam.text = String.format(
-            Locale.US, "Free RAM: %.1f GB of %.1f GB",
-            ram.availMb / 1024f, ram.totalMb / 1024f
-        )
+        recycler.doOnLayout {
+            val itemSize = (it.height * 0.6f).toInt().coerceAtLeast(1)
+            val gap = (itemSize * 0.14f).toInt()
+            // Padding on both sides lets the first and last game slide into the middle.
+            val pad = ((it.width - itemSize) / 2 - gap).coerceAtLeast(0)
+            it.setPadding(pad, 0, pad, 0)
 
+            recycler.adapter = GameAdapter(games, itemSize, gap) { pos -> onGameTapped(pos) }
+
+            val last = prefs.getString(KEY_LAST, null)
+            val index = games.indexOfFirst { g -> g.packageName == last }
+            selected = if (index >= 0) index else 0
+            layoutManager.scrollToPositionWithOffset(selected, 0)
+            updateSelectionUi()
+        }
+    }
+
+    private fun onGameTapped(pos: Int) {
+        if (pos != selected) recycler.smoothScrollToPosition(pos)
+    }
+
+    /** The game in the middle is bigger and brighter, the others shrink and fade. */
+    private fun updateCarouselLook() {
+        val center = recycler.width / 2f
+        for (i in 0 until recycler.childCount) {
+            val child = recycler.getChildAt(i)
+            val childCenter = (child.left + child.right) / 2f
+            val distance = abs(childCenter - center) / (child.width * 1.4f)
+            val t = (1f - distance).coerceIn(0f, 1f)
+            val scale = 0.78f + 0.5f * t
+            child.scaleX = scale
+            child.scaleY = scale
+            child.alpha = 0.45f + 0.55f * t
+        }
+    }
+
+    private fun syncSelection() {
+        val view = snapHelper.findSnapView(layoutManager) ?: return
+        val pos = layoutManager.getPosition(view)
+        if (pos != selected && pos in games.indices) {
+            selected = pos
+            updateSelectionUi()
+        }
+    }
+
+    private fun updateSelectionUi() {
+        tvGameName.text = games.getOrNull(selected)?.label ?: ""
+    }
+
+    // ---- Status ----------------------------------------------------------------------
+
+    private fun refreshStats() {
+        val ram = DeviceStatus.ram(this)
         val battery = DeviceStatus.battery(this)
-        tvTemp.text = String.format(
-            Locale.US, "Temperature: %.1f°C (%s)",
-            battery.tempC, DeviceStatus.heatLabel(battery.tempC)
+        tvStats.text = String.format(
+            Locale.US, "RAM %.1f / %.1f GB   %.0f°C   %d%%",
+            ram.availMb / 1024f, ram.totalMb / 1024f, battery.tempC, battery.percent
         )
-        val chargingNote = if (battery.charging) " (charging)" else ""
-        tvBattery.text = "Battery: ${battery.percent}%$chargingNote"
     }
 
     private fun refreshDndButton() {
         btnDnd.text = when {
-            !DndController.hasAccess(this) -> "Allow Do Not Disturb access"
-            DndController.isOn(this) -> "Turn Do Not Disturb off"
-            else -> "Turn Do Not Disturb on"
+            !DndController.hasAccess(this) -> "Do Not Disturb: allow"
+            DndController.isOn(this) -> "Do Not Disturb: on"
+            else -> "Do Not Disturb: off"
         }
     }
-
-    private fun setBusy(busy: Boolean) {
-        btnPlay.isEnabled = !busy
-        btnBoost.isEnabled = !busy
-    }
-
-    // ---- Actions -----------------------------------------------------------------
 
     private fun onDndClicked() {
         if (!DndController.hasAccess(this)) {
@@ -106,68 +229,53 @@ class MainActivity : AppCompatActivity() {
         refreshDndButton()
     }
 
-    private fun runBoost(launchAfter: Boolean) {
-        setBusy(true)
-        tvLog.text = "Boosting…"
-        tvPing.text = "Ping: testing…"
+    // ---- Boost & Play ----------------------------------------------------------------
+
+    private fun play() {
+        if (busy) return
+        val game = games.getOrNull(selected) ?: return
+        busy = true
+        btnPlay.isEnabled = false
+        tvStatus.text = "Boosting…"
+        background.setBoosting(true)
 
         executor.execute {
-            val result = BoostEngine.boost(applicationContext)
+            val result = BoostEngine.boost(applicationContext, game.packageName)
             val ping = PingChecker.measure()
 
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                setBusy(false)
-                refreshStatus()
-                showPing(ping)
-                tvLog.text = buildSummary(result, ping)
-                if (launchAfter) launchGame()
+                busy = false
+                background.setBoosting(false)
+                btnPlay.isEnabled = games.isNotEmpty()
+                refreshStats()
+                tvStatus.text = buildSummary(result, ping)
+                launch(game)
             }
         }
     }
 
-    private fun showPing(ping: Int?) {
-        tvPing.text = if (ping == null) {
-            "Ping: no connection"
-        } else {
-            "Ping: $ping ms (${PingChecker.label(ping)})"
-        }
-    }
-
     private fun buildSummary(result: BoostEngine.Result, ping: Int?): String {
-        val lines = mutableListOf<String>()
-        lines.add("Asked ${result.appsAsked} background apps to stop.")
-        if (result.freedMb > 0) {
-            lines.add(
-                "Free RAM went from ${result.beforeMb} MB to ${result.afterMb} MB " +
-                    "(+${result.freedMb} MB)."
-            )
-        } else {
-            lines.add(
-                "Free RAM stayed at about ${result.afterMb} MB. " +
-                    "Android had probably already freed most of it."
-            )
-        }
-        if (ping == null) lines.add("No internet connection detected.")
-        if (DeviceStatus.isThrottling(this)) {
-            lines.add("Warning: your phone is already throttling from heat. Let it cool down.")
-        }
-        return lines.joinToString("\n")
+        val parts = mutableListOf<String>()
+        parts.add(if (result.freedMb > 0) "Freed ${result.freedMb} MB" else "RAM already clean")
+        parts.add(if (ping == null) "No connection" else "Ping $ping ms (${PingChecker.label(ping)})")
+        if (DeviceStatus.isThrottling(this)) parts.add("Phone is hot, let it cool")
+        return parts.joinToString("   ·   ")
     }
 
-    private fun launchGame() {
+    private fun launch(game: GameApp) {
         // Silence notifications first, if the user has already allowed it.
-        val dndNote = if (DndController.hasAccess(this)) {
+        if (DndController.hasAccess(this)) {
             DndController.set(this, true)
             refreshDndButton()
-            null
-        } else {
-            "Do Not Disturb is off. Tap the button below to allow it."
         }
-        if (dndNote != null) tvLog.append("\n$dndNote")
+        prefs.edit().putString(KEY_LAST, game.packageName).apply()
+        if (!GameLauncher.launch(this, game.packageName)) {
+            Toast.makeText(this, "Couldn't open ${game.label}.", Toast.LENGTH_LONG).show()
+        }
+    }
 
-        if (!GameLauncher.launch(this)) {
-            Toast.makeText(this, "PUBG Mobile isn't installed.", Toast.LENGTH_LONG).show()
-        }
+    private companion object {
+        const val KEY_LAST = "last_game"
     }
 }
