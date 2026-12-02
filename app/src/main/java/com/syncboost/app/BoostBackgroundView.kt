@@ -80,6 +80,7 @@ class BoostBackgroundView @JvmOverloads constructor(
     private var running = false
     private var boosting = false
     private var surgeLeft = 0f
+    private var pulseT = -1f // -1 = no shockwave; otherwise 0..1 progress of the ring
     private var lastFrameMs = 0L
 
     private val frameLoop = object : Runnable {
@@ -125,6 +126,11 @@ class BoostBackgroundView @JvmOverloads constructor(
         if (!on) surgeLeft = 0.9f
     }
 
+    /** Sends a bright ring out from the middle of the tunnel, with a short flash. */
+    fun pulse() {
+        pulseT = 0f
+    }
+
     override fun onDetachedFromWindow() {
         stopCruise()
         super.onDetachedFromWindow()
@@ -157,6 +163,10 @@ class BoostBackgroundView @JvmOverloads constructor(
 
         fade = min(1f, fade + dt / 0.9f)
         clock += dt
+        if (pulseT >= 0f) {
+            pulseT += dt / 0.8f
+            if (pulseT > 1f) pulseT = -1f
+        }
         roll += (0.10f + 0.45f * boostLevel) * dt
         phase = (phase + speed * dt / DEPTH) % 1f
 
@@ -195,7 +205,8 @@ class BoostBackgroundView @JvmOverloads constructor(
         if (baseFocal <= 0f) return
 
         focal = baseFocal * (1f + 0.14f * boostLevel)
-        val bright = fade * intensity
+        val flash = if (pulseT >= 0f) 1f - pulseT else 0f
+        val bright = fade * intensity * (1f + 0.5f * flash)
 
         glowPaint.alpha = (255f * (0.25f + 0.75f * boostLevel) * bright).toInt().coerceIn(0, 255)
         canvas.drawRect(0f, 0f, w, h, glowPaint)
@@ -212,7 +223,8 @@ class BoostBackgroundView @JvmOverloads constructor(
             val edge = min(1f, (1f - s) / 0.35f) * min(1f, s / 0.05f)
             ringAlpha[i] = edge * (0.45f + 0.55f * (1f - s)) * bright
             ringWidth[i] = (0.8f + 1.6f / (0.5f + u)) * density
-            ringColor[i] = lerpColor(TEAL, BLUE, s)
+            // Teal near, blue far, and the whole tunnel glows whiter the faster we fly.
+            ringColor[i] = lerpColor(lerpColor(TEAL, BLUE, s), HOT, boostLevel * 0.6f)
         }
 
         // Ring outlines.
@@ -246,6 +258,15 @@ class BoostBackgroundView @JvmOverloads constructor(
         }
 
         drawParticles(canvas, bright)
+
+        // Shockwave ring.
+        if (pulseT >= 0f) {
+            val e = 1f - (1f - pulseT) * (1f - pulseT)
+            linePaint.color = HOT
+            linePaint.alpha = (200f * (1f - pulseT) * fade).toInt().coerceIn(0, 255)
+            linePaint.strokeWidth = (2f + 7f * (1f - pulseT)) * density
+            canvas.drawCircle(cx, cy, e * w * 0.75f, linePaint)
+        }
     }
 
     private fun drawParticles(canvas: Canvas, bright: Float) {
@@ -333,6 +354,7 @@ class BoostBackgroundView @JvmOverloads constructor(
         val TEAL = Color.rgb(34, 211, 160)
         val BLUE = Color.rgb(70, 120, 255)
         val STREAK = Color.rgb(214, 224, 238)
+        val HOT = Color.rgb(170, 255, 235)
 
         // Far, middle and near streaks.
         val PARTICLE_ALPHA = floatArrayOf(0.35f, 0.60f, 0.95f)

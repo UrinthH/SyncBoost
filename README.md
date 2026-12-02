@@ -4,12 +4,12 @@ A small Android game booster. Open it, swipe to your game, tap **Boost & Play**.
 
 ## How it works
 
-1. **Intro**: a 3 second landscape intro with the animated SyncBoost logo on a plain dark screen.
-2. **Home screen**: a 3D tunnel animation runs behind a swipe row of your games. The whole app is fullscreen and landscape.
+1. **Intro**: a 3 second landscape intro on a plain dark screen: your app icon pops in with a glow ring, then the SyncBoost name animates in with a light sweep and a loading line.
+2. **Home screen**: a 3D tunnel animation runs behind live ring gauges (RAM, heat, battery, ping) on the left and a swipe row of your games in the middle. The selected game glows. The whole app is fullscreen and landscape.
 3. **Games are found automatically.** Nothing to add by hand. An app counts as a game when Android marks it as one, or when it is on the built-in list of popular games (PUBG Mobile and its regional versions, Call of Duty: Mobile, Minecraft, Free Fire, Mobile Legends, Genshin Impact, Roblox and more). Install a new game and it shows up next time you open the app.
-4. **Boost & Play**: stops background apps (never the game you picked), tests your ping, turns on Do Not Disturb (if allowed), then opens the game. The tunnel speeds up while it boosts.
+4. **Boost & Play**: the button fills up as it works. It stops background apps (never the game you picked, so the RAM ring drops), tests your ping, turns on Do Not Disturb (if allowed), then opens the game. The tunnel speeds up and sends out a shockwave while it boosts.
 
-The home screen also shows free RAM, battery temperature and battery level, warns you when the phone is already throttling from heat, and has a Do Not Disturb switch.
+The gauges turn amber or red when RAM, heat or ping get bad, the home screen warns you when the phone is already throttling from heat, and there is a Do Not Disturb switch.
 
 ## What it can't do
 
@@ -63,6 +63,8 @@ app/src/main/java/com/syncboost/app/
   MainActivity.kt          home screen: swipe row, Boost & Play
   GameDetector.kt          finds installed games automatically
   GameAdapter.kt           the cards in the swipe row
+  RingGauge.kt             animated round gauge (RAM, heat, battery, ping)
+  BoostButton.kt           the Boost & Play button that fills as it works
   BoostBackgroundView.kt   3D tunnel background
   Fullscreen.kt            fullscreen, no black edges around the camera cut-out
   BoostEngine.kt           stops background apps, measures freed RAM
