@@ -140,11 +140,11 @@ class BoostButton @JvmOverloads constructor(
 
         fillShader = LinearGradient(
             pill.left, 0f, pill.right, 0f,
-            Palette.BLUE_DEEP, Palette.BLUE_LIGHT, Shader.TileMode.CLAMP
+            Color.rgb(20, 78, 255), Color.rgb(0, 190, 255), Shader.TileMode.CLAMP
         )
         gloss.shader = LinearGradient(
             0f, pill.top, 0f, pill.centerY(),
-            Color.argb(80, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP
+            Color.argb(110, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP
         )
         bandWidth = pill.height() * 1.8f
         shineShader = LinearGradient(
@@ -171,7 +171,7 @@ class BoostButton @JvmOverloads constructor(
             for (k in 1..4) {
                 val grow = k * 1.8f * density
                 glowPaint.color = Palette.BLUE
-                glowPaint.alpha = (62f / k * strength).toInt()
+                glowPaint.alpha = (85f / k * strength).toInt()
                 canvas.drawRoundRect(
                     pill.left - grow, pill.top - grow, pill.right + grow, pill.bottom + grow,
                     r + grow, r + grow, glowPaint

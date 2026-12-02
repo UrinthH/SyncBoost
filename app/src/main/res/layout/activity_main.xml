@@ -4,6 +4,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipChildren="false"
     android:background="@color/splash_bg">
 
     <com.syncboost.app.BoostBackgroundView
@@ -15,6 +16,7 @@
         android:id="@+id/content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
         android:orientation="vertical"
         android:padding="8dp">
 
@@ -140,6 +142,7 @@
         <!-- Middle: gauges | games | boost mode -->
         <LinearLayout
             android:id="@+id/mainRow"
+            android:clipChildren="false"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="6dp"
@@ -147,56 +150,59 @@
             android:layout_weight="1"
             android:orientation="horizontal">
 
-            <!-- Left: four live gauges and the RAM graph -->
+            <!-- Left: four live gauges that grow to fill the panel, and the RAM wave -->
             <LinearLayout
                 android:id="@+id/leftPanel"
-                android:layout_width="wrap_content"
+                android:layout_width="120dp"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_panel"
-                android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:padding="8dp">
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
                     android:orientation="horizontal">
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugeRam"
-                        android:layout_width="50dp"
-                        android:layout_height="50dp" />
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1" />
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugeHeat"
-                        android:layout_width="50dp"
-                        android:layout_height="50dp"
-                        android:layout_marginStart="4dp" />
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1" />
                 </LinearLayout>
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="2dp"
+                    android:layout_weight="1"
                     android:orientation="horizontal">
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugeBattery"
-                        android:layout_width="50dp"
-                        android:layout_height="50dp" />
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1" />
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugePing"
-                        android:layout_width="50dp"
-                        android:layout_height="50dp"
-                        android:layout_marginStart="4dp" />
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1" />
                 </LinearLayout>
 
                 <com.syncboost.app.SparkView
                     android:id="@+id/spark"
                     android:layout_width="match_parent"
-                    android:layout_height="18dp"
-                    android:layout_marginTop="5dp" />
+                    android:layout_height="24dp"
+                    android:layout_marginTop="4dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -213,18 +219,30 @@
 
                     <TextView
                         android:id="@+id/tvDevice"
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="5dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="@color/text_secondary"
                         android:textSize="9sp" />
+
+                    <TextView
+                        android:id="@+id/tvRamDetail"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 
             <!-- Center: game row, name, dots, boost row -->
             <LinearLayout
                 android:id="@+id/centerColumn"
+                android:clipChildren="false"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
@@ -241,7 +259,7 @@
 
                     <View
                         android:id="@+id/selectionGlow"
-                        android:layout_width="200dp"
+                        android:layout_width="260dp"
                         android:layout_height="match_parent"
                         android:layout_gravity="center"
                         android:background="@drawable/glow_radial" />
@@ -301,7 +319,7 @@
                     android:maxLines="1"
                     android:minHeight="18dp"
                     android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <com.syncboost.app.PageDots
@@ -340,7 +358,7 @@
                     <com.syncboost.app.BoostButton
                         android:id="@+id/btnPlay"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="50dp"
                         android:layout_marginHorizontal="4dp"
                         android:layout_weight="1" />
 
@@ -373,7 +391,6 @@
                 android:layout_width="150dp"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_panel"
-                android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:padding="8dp">
 
@@ -416,18 +433,19 @@
                 <LinearLayout
                     android:id="@+id/modeSmart"
                     android:layout_width="match_parent"
-                    android:layout_height="34dp"
+                    android:layout_height="0dp"
                     android:layout_marginTop="6dp"
+                    android:layout_weight="1"
                     android:background="@drawable/bg_mode_selected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="8dp">
+                    android:paddingHorizontal="9dp">
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_rocket" />
 
@@ -441,7 +459,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Smart"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -456,18 +474,19 @@
                 <LinearLayout
                     android:id="@+id/modePerformance"
                     android:layout_width="match_parent"
-                    android:layout_height="34dp"
+                    android:layout_height="0dp"
                     android:layout_marginTop="4dp"
+                    android:layout_weight="1"
                     android:background="@drawable/bg_mode_idle"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="8dp">
+                    android:paddingHorizontal="9dp">
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_gamepad" />
 
@@ -481,7 +500,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Performance"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -496,18 +515,19 @@
                 <LinearLayout
                     android:id="@+id/modeBattery"
                     android:layout_width="match_parent"
-                    android:layout_height="34dp"
+                    android:layout_height="0dp"
                     android:layout_marginTop="4dp"
+                    android:layout_weight="1"
                     android:background="@drawable/bg_mode_idle"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="8dp">
+                    android:paddingHorizontal="9dp">
 
                     <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_leaf" />
 
@@ -521,7 +541,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="Battery Saver"
-                            android:textSize="11sp"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -532,6 +552,16 @@
                             android:textSize="8sp" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvModeInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -539,7 +569,7 @@
         <LinearLayout
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="44dp"
             android:background="@drawable/bg_panel"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -556,8 +586,8 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_trash"
                     android:tint="@color/accent" />
@@ -567,7 +597,7 @@
                     android:layout_height="wrap_content"
                     android:text="Clear RAM"
                     android:textColor="@color/text_primary"
-                    android:textSize="9sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <View
@@ -587,8 +617,8 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_thermo"
                     android:tint="@color/accent" />
@@ -598,7 +628,7 @@
                     android:layout_height="wrap_content"
                     android:text="Cool Down"
                     android:textColor="@color/text_primary"
-                    android:textSize="9sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <View
@@ -618,8 +648,8 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_network"
                     android:tint="@color/accent" />
@@ -629,7 +659,7 @@
                     android:layout_height="wrap_content"
                     android:text="Network"
                     android:textColor="@color/text_primary"
-                    android:textSize="9sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <View
@@ -649,8 +679,8 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_shield"
                     android:tint="@color/accent" />
@@ -660,7 +690,7 @@
                     android:layout_height="wrap_content"
                     android:text="Anti-Lag"
                     android:textColor="@color/text_primary"
-                    android:textSize="9sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <View
@@ -680,8 +710,8 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="17dp"
-                    android:layout_height="17dp"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_storage"
                     android:tint="@color/accent" />
@@ -691,7 +721,7 @@
                     android:layout_height="wrap_content"
                     android:text="Storage"
                     android:textColor="@color/text_primary"
-                    android:textSize="9sp" />
+                    android:textSize="10sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -85,9 +85,14 @@ class RingGauge @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        val stroke = min(w, h) * 0.085f
-        val inset = stroke * 1.4f + density
-        rect.set(inset, inset, w - inset, h - inset)
+        // The gauge is a circle centred in whatever space it gets, so it grows with the panel.
+        val size = min(w, h) - 2f * density
+        val left = (w - size) / 2f
+        val top = (h - size) / 2f
+
+        val stroke = size * 0.085f
+        val inset = stroke * 1.2f
+        rect.set(left + inset, top + inset, left + size - inset, top + size - inset)
 
         trackPaint.strokeWidth = stroke
         canvas.drawArc(rect, 0f, 360f, false, trackPaint)
@@ -114,15 +119,20 @@ class RingGauge @JvmOverloads constructor(
             }
         }
 
-        val valueSize = h * 0.27f
-        val captionSize = h * 0.15f
+        // Value first, shrunk if needed so "100%" never touches the ring.
+        val inner = rect.width() - stroke * 2.2f
+        var valueSize = size * 0.27f
         valuePaint.textSize = valueSize
+        val valueWidth = valuePaint.measureText(valueText)
+        if (valueWidth > inner * 0.86f) valueSize *= inner * 0.86f / valueWidth
+        valuePaint.textSize = valueSize
+        val captionSize = size * 0.15f
         captionPaint.textSize = captionSize
 
         // Centre the value + caption block in the ring.
         val block = valueSize + captionSize * 1.25f
-        val valueBaseline = h / 2f - block / 2f + valueSize * 0.8f
-        canvas.drawText(valueText, w / 2f, valueBaseline, valuePaint)
-        canvas.drawText(caption, w / 2f, valueBaseline + captionSize * 1.4f, captionPaint)
+        val valueBaseline = top + size / 2f - block / 2f + valueSize * 0.8f
+        canvas.drawText(valueText, left + size / 2f, valueBaseline, valuePaint)
+        canvas.drawText(caption, left + size / 2f, valueBaseline + captionSize * 1.4f, captionPaint)
     }
 }

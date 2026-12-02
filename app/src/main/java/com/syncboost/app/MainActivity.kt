@@ -64,6 +64,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvEmpty: TextView
     private lateinit var tvStatus: TextView
     private lateinit var tvDevice: TextView
+    private lateinit var tvRamDetail: TextView
+    private lateinit var tvModeInfo: TextView
     private lateinit var statusDot: View
     private lateinit var deviceDot: View
     private lateinit var btnPlay: BoostButton
@@ -115,6 +117,8 @@ class MainActivity : AppCompatActivity() {
         tvEmpty = findViewById(R.id.tvEmpty)
         tvStatus = findViewById(R.id.tvStatus)
         tvDevice = findViewById(R.id.tvDevice)
+        tvRamDetail = findViewById(R.id.tvRamDetail)
+        tvModeInfo = findViewById(R.id.tvModeInfo)
         statusDot = findViewById(R.id.statusDot)
         deviceDot = findViewById(R.id.deviceDot)
         btnPlay = findViewById(R.id.btnPlay)
@@ -126,6 +130,7 @@ class MainActivity : AppCompatActivity() {
         )
         toolLagLabel = (findViewById<ViewGroup>(R.id.toolLag).getChildAt(1)) as TextView
 
+        sizePanels()
         applyInsets()
         setUpCarousel()
 
@@ -200,6 +205,18 @@ class MainActivity : AppCompatActivity() {
             )
             insets
         }
+    }
+
+    /** Side panels take about a fifth of the screen each, so big screens get bigger gauges and buttons. */
+    private fun sizePanels() {
+        val d = resources.displayMetrics
+        val widthDp = max(d.widthPixels, d.heightPixels) / d.density
+        val left = (widthDp * 0.22f).coerceIn(120f, 210f)
+        val right = (widthDp * 0.22f).coerceIn(150f, 220f)
+        leftPanel.layoutParams = leftPanel.layoutParams.apply { width = (left * d.density).toInt() }
+        rightPanel.layoutParams = rightPanel.layoutParams.apply { width = (right * d.density).toInt() }
+        // Only show the RAM figures when the panel is wide enough for them.
+        tvRamDetail.visibility = if (left >= 165f) View.VISIBLE else View.GONE
     }
 
     private fun setUpCarousel() {
@@ -291,7 +308,9 @@ class MainActivity : AppCompatActivity() {
             val gap = (itemSize * 0.16f).toInt()
             // Padding on both sides lets the first and last game slide into the middle.
             val pad = ((it.width - itemSize) / 2 - gap).coerceAtLeast(0)
-            it.setPadding(pad, 0, pad, 0)
+            // Top and bottom padding keeps the cards in the middle of the row, with room to grow.
+            val padV = ((it.height - itemSize) / 2).coerceAtLeast(0)
+            it.setPadding(pad, padV, pad, padV)
 
             recycler.adapter = GameAdapter(games, itemSize, gap) { pos -> onGameTapped(pos) }
 
@@ -360,6 +379,10 @@ class MainActivity : AppCompatActivity() {
             levelColor(used, 0.75f, 0.90f, Palette.BLUE)
         )
         spark.push(used)
+        tvRamDetail.text = String.format(
+            Locale.US, "%.1f/%.1f GB",
+            (ram.totalMb - ram.availMb) / 1024f, ram.totalMb / 1024f
+        )
 
         val battery = DeviceStatus.battery(this)
         gaugeHeat.show(
@@ -454,6 +477,11 @@ class MainActivity : AppCompatActivity() {
             icon.imageTintList = ColorStateList.valueOf(if (on) Palette.TEXT else Palette.DIM)
             title.setTextColor(Palette.TEXT)
             sub.setTextColor(if (on) 0xFFD6ECFF.toInt() else Palette.DIM)
+        }
+        tvModeInfo.text = when (mode) {
+            BoostMode.SMART -> "Clears once · mutes all but priority"
+            BoostMode.PERFORMANCE -> "Clears twice · alarms only"
+            BoostMode.BATTERY -> "Clears once · keeps notifications"
         }
     }
 
