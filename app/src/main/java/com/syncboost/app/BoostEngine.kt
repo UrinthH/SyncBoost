@@ -19,9 +19,14 @@ object BoostEngine {
      * a launcher icon (never system apps, never SyncBoost, never [keepPackage], which is the
      * game about to be opened). This is blocking: call it from a background thread.
      */
-    fun boost(context: Context, keepPackage: String?): Result {
+    fun boost(context: Context, keepPackage: String?, mode: BoostMode = BoostMode.SMART): Result {
         val before = DeviceStatus.ram(context).availMb
-        val asked = stopBackgroundApps(context, keepPackage)
+        var asked = stopBackgroundApps(context, keepPackage)
+        // Performance mode goes a second time to catch apps that restarted themselves.
+        for (extra in 1 until mode.passes) {
+            Thread.sleep(600)
+            asked = stopBackgroundApps(context, keepPackage)
+        }
         // Give the system a moment to actually release the memory before measuring.
         Thread.sleep(900)
         val after = DeviceStatus.ram(context).availMb

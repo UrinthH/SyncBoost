@@ -3,8 +3,10 @@ package com.syncboost.app
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -63,6 +65,9 @@ class BoostBackgroundView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bandPaths = ArrayList<Path>()
+    private val bandShaders = ArrayList<LinearGradient>()
     private val blurActive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     private var cx = 0f
@@ -147,9 +152,45 @@ class BoostBackgroundView @JvmOverloads constructor(
         val squash = Matrix().apply { setScale(1f, h.toFloat() / w, cx, cy) }
         glowPaint.shader = RadialGradient(
             cx, cy, w * 0.34f,
-            intArrayOf(Color.argb(120, 34, 211, 160), Color.argb(0, 34, 211, 160)),
+            intArrayOf(Color.argb(120, 47, 155, 255), Color.argb(0, 47, 155, 255)),
             null, Shader.TileMode.CLAMP
         ).also { it.setLocalMatrix(squash) }
+        buildBands(w.toFloat(), h.toFloat())
+    }
+
+    /** Diagonal light bands in the top-left and bottom-right corners, like beams of blue light. */
+    private fun buildBands(w: Float, h: Float) {
+        bandPaths.clear()
+        bandShaders.clear()
+        val slope = 0.62f
+        val spans = arrayOf(floatArrayOf(0.07f, 0.13f), floatArrayOf(0.17f, 0.20f))
+        val flip = Matrix().apply { setRotate(180f, w / 2f, h / 2f) }
+        for (corner in 0..1) {
+            for (span in spans) {
+                val d1 = span[0] * w
+                val d2 = span[1] * w
+                val path = Path().apply {
+                    moveTo(d1, 0f)
+                    lineTo(d2, 0f)
+                    lineTo(0f, d2 * slope)
+                    lineTo(0f, d1 * slope)
+                    close()
+                }
+                val colors = intArrayOf(Color.argb(150, 47, 155, 255), Color.argb(0, 36, 196, 255))
+                if (corner == 0) {
+                    bandPaths.add(path)
+                    bandShaders.add(
+                        LinearGradient(0f, 0f, d2, d2 * slope, colors, null, Shader.TileMode.CLAMP)
+                    )
+                } else {
+                    path.transform(flip)
+                    bandPaths.add(path)
+                    bandShaders.add(
+                        LinearGradient(w, h, w - d2, h - d2 * slope, colors, null, Shader.TileMode.CLAMP)
+                    )
+                }
+            }
+        }
     }
 
     // ---- Simulation ------------------------------------------------------------------
@@ -210,6 +251,14 @@ class BoostBackgroundView @JvmOverloads constructor(
 
         glowPaint.alpha = (255f * (0.25f + 0.75f * boostLevel) * bright).toInt().coerceIn(0, 255)
         canvas.drawRect(0f, 0f, w, h, glowPaint)
+
+        // Corner light bands, breathing slowly.
+        for (i in bandPaths.indices) {
+            bandPaint.shader = bandShaders[i]
+            val breathe = 0.65f + 0.35f * sin(clock * 0.8f + i * 1.3f)
+            bandPaint.alpha = (255f * breathe * fade * (0.8f + 0.5f * boostLevel)).toInt().coerceIn(0, 255)
+            canvas.drawPath(bandPaths[i], bandPaint)
+        }
 
         // Work out where every ring is.
         for (i in 0 until RINGS) {
@@ -350,11 +399,11 @@ class BoostBackgroundView @JvmOverloads constructor(
         const val BLUR_DP = 1.1f
         const val TWO_PI = 6.2831855f
 
-        val BACKGROUND = Color.rgb(5, 6, 10)
-        val TEAL = Color.rgb(34, 211, 160)
-        val BLUE = Color.rgb(70, 120, 255)
-        val STREAK = Color.rgb(214, 224, 238)
-        val HOT = Color.rgb(170, 255, 235)
+        val BACKGROUND = Color.rgb(4, 8, 20)
+        val TEAL = Palette.BLUE_LIGHT
+        val BLUE = Palette.BLUE_DEEP
+        val STREAK = Color.rgb(205, 226, 255)
+        val HOT = Color.rgb(190, 232, 255)
 
         // Far, middle and near streaks.
         val PARTICLE_ALPHA = floatArrayOf(0.35f, 0.60f, 0.95f)

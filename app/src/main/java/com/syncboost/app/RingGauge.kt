@@ -10,11 +10,14 @@ import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * A round gauge: a ring that fills up to [show]'s fraction, with a big value in the middle
- * and a small caption under it. The ring animates from its old value to the new one.
+ * A round gauge: a ring that fills to a fraction, with the value in the middle and a tiny
+ * caption under it. The ring animates from its old value to the new one and ends in a
+ * bright dot so the level is easy to read at a glance.
  */
 class RingGauge @JvmOverloads constructor(
     context: Context,
@@ -26,26 +29,27 @@ class RingGauge @JvmOverloads constructor(
 
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        color = Color.argb(34, 255, 255, 255)
+        color = Color.argb(38, 143, 180, 255)
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        color = Color.rgb(241, 245, 249)
+        color = Palette.TEXT
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
     private val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        color = Color.rgb(148, 163, 184)
+        color = Palette.DIM
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         letterSpacing = 0.08f
     }
 
     private var shown = 0f
-    private var color = TEAL
+    private var color = Palette.BLUE
     private var valueText = "--"
     private var caption = ""
     private var animator: ValueAnimator? = null
@@ -82,7 +86,7 @@ class RingGauge @JvmOverloads constructor(
         if (w <= 0f || h <= 0f) return
 
         val stroke = min(w, h) * 0.085f
-        val inset = stroke + density
+        val inset = stroke * 1.4f + density
         rect.set(inset, inset, w - inset, h - inset)
 
         trackPaint.strokeWidth = stroke
@@ -91,31 +95,34 @@ class RingGauge @JvmOverloads constructor(
         if (shown > 0.001f) {
             val sweep = 360f * shown
             arcPaint.color = color
-            // Soft wide pass first: a cheap glow.
-            arcPaint.alpha = 50
-            arcPaint.strokeWidth = stroke * 1.7f
+            // A soft wide pass first: a cheap glow.
+            arcPaint.alpha = 55
+            arcPaint.strokeWidth = stroke * 1.9f
             canvas.drawArc(rect, -90f, sweep, false, arcPaint)
             arcPaint.alpha = 255
             arcPaint.strokeWidth = stroke
             canvas.drawArc(rect, -90f, sweep, false, arcPaint)
+
+            // Bright dot at the tip of the ring.
+            if (shown in 0.02f..0.985f) {
+                val radius = rect.width() / 2f
+                val a = Math.toRadians((-90f + sweep).toDouble())
+                val x = rect.centerX() + radius * cos(a).toFloat()
+                val y = rect.centerY() + radius * sin(a).toFloat()
+                dotPaint.color = Color.WHITE
+                canvas.drawCircle(x, y, stroke * 0.62f, dotPaint)
+            }
         }
 
-        val valueSize = h * 0.24f
-        val captionSize = h * 0.13f
+        val valueSize = h * 0.27f
+        val captionSize = h * 0.15f
         valuePaint.textSize = valueSize
         captionPaint.textSize = captionSize
 
-        // Center the value + caption block in the ring.
-        val block = valueSize + captionSize * 1.2f
+        // Centre the value + caption block in the ring.
+        val block = valueSize + captionSize * 1.25f
         val valueBaseline = h / 2f - block / 2f + valueSize * 0.8f
         canvas.drawText(valueText, w / 2f, valueBaseline, valuePaint)
-        canvas.drawText(caption, w / 2f, valueBaseline + captionSize * 1.35f, captionPaint)
-    }
-
-    companion object {
-        val TEAL = Color.rgb(34, 211, 160)
-        val AMBER = Color.rgb(251, 191, 36)
-        val RED = Color.rgb(248, 113, 113)
-        val GREY = Color.rgb(100, 116, 139)
+        canvas.drawText(caption, w / 2f, valueBaseline + captionSize * 1.4f, captionPaint)
     }
 }

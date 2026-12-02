@@ -27,11 +27,14 @@ object DndController {
     }
 
     /** Returns false when access hasn't been granted yet. */
-    fun set(context: Context, on: Boolean): Boolean {
+    fun set(
+        context: Context,
+        on: Boolean,
+        filter: Int = NotificationManager.INTERRUPTION_FILTER_PRIORITY
+    ): Boolean {
         if (!hasAccess(context)) return false
         manager(context).setInterruptionFilter(
-            if (on) NotificationManager.INTERRUPTION_FILTER_PRIORITY
-            else NotificationManager.INTERRUPTION_FILTER_ALL
+            if (on) filter else NotificationManager.INTERRUPTION_FILTER_ALL
         )
         return true
     }
