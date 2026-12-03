@@ -4,19 +4,19 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -24,19 +24,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The home screen. Left: live gauges and a RAM wave. Middle: the games found on the phone
- * (swipe to pick one) and the Boost & Play button. Right: the boost mode. Bottom: small tools.
- * Games are detected automatically.
+ * The home screen. Top: a bar with live rings and readings. Middle: your games on a stage
+ * (swipe to pick one), with the Start button, mode and tools on the selected card. Games are
+ * detected automatically.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -46,35 +45,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var root: View
     private lateinit var content: View
     private lateinit var background: BoostBackgroundView
-    private lateinit var header: View
-    private lateinit var leftPanel: View
-    private lateinit var centerColumn: View
-    private lateinit var rightPanel: View
-    private lateinit var toolbar: View
-    private lateinit var carouselFrame: View
+    private lateinit var tray: View
+    private lateinit var carouselFrame: FrameLayout
     private lateinit var recycler: RecyclerView
-    private lateinit var gaugeRam: StatBar
-    private lateinit var gaugeHeat: StatBar
-    private lateinit var gaugeBattery: StatBar
-    private lateinit var gaugePing: StatBar
-    private lateinit var spark: SparkView
+    private lateinit var stage: StageView
+    private lateinit var infoPanel: SlantFrame
+    private lateinit var btnMore: View
+    private lateinit var ringRam: RingStat
+    private lateinit var ringHeat: RingStat
+    private lateinit var ringBatt: RingStat
+    private lateinit var ringStorage: RingStat
+    private lateinit var tvStatRam: TextView
+    private lateinit var tvStatPing: TextView
+    private lateinit var tvStatNet: TextView
+    private lateinit var tvStatLag: TextView
     private lateinit var dots: PageDots
     private lateinit var tvGameName: TextView
+    private lateinit var tvSub: TextView
     private lateinit var tvEmpty: TextView
-    private lateinit var tvStatus: TextView
-    private lateinit var tvDevice: TextView
-    private lateinit var tvRamDetail: TextView
-    private lateinit var tvModeInfo: TextView
-    private lateinit var statusDot: View
-    private lateinit var bracket: BracketView
-    private lateinit var lagDot: View
-    private lateinit var tvLagState: TextView
-    private lateinit var tvLagInfo: TextView
-    private lateinit var deviceDot: View
     private lateinit var btnPlay: BoostButton
-    private lateinit var btnPing: MaterialButton
     private lateinit var toolLagLabel: TextView
-    private lateinit var modeViews: Map<BoostMode, View>
 
     private val layoutManager by lazy {
         LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -95,6 +85,8 @@ class MainActivity : AppCompatActivity() {
     private var mode = BoostMode.SMART
     private var lastPing: Int? = null
     private var pingKnown = false
+    private var lag: LagWatch.Reading? = null
+    private var statusUntil = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -104,73 +96,54 @@ class MainActivity : AppCompatActivity() {
         root = findViewById(R.id.root)
         content = findViewById(R.id.content)
         background = findViewById(R.id.boostBackground)
-        header = findViewById(R.id.header)
-        leftPanel = findViewById(R.id.leftPanel)
-        centerColumn = findViewById(R.id.centerColumn)
-        rightPanel = findViewById(R.id.rightPanel)
-        toolbar = findViewById(R.id.toolbar)
+        tray = findViewById(R.id.tray)
         carouselFrame = findViewById(R.id.carouselFrame)
         recycler = findViewById(R.id.recycler)
-        gaugeRam = findViewById(R.id.gaugeRam)
-        gaugeHeat = findViewById(R.id.gaugeHeat)
-        gaugeBattery = findViewById(R.id.gaugeBattery)
-        gaugePing = findViewById(R.id.gaugePing)
-        spark = findViewById(R.id.spark)
+        stage = findViewById(R.id.stage)
+        infoPanel = findViewById(R.id.infoPanel)
+        btnMore = findViewById(R.id.btnMore)
+        ringRam = findViewById(R.id.ringRam)
+        ringHeat = findViewById(R.id.ringHeat)
+        ringBatt = findViewById(R.id.ringBatt)
+        ringStorage = findViewById(R.id.ringStorage)
+        tvStatRam = findViewById(R.id.tvStatRam)
+        tvStatPing = findViewById(R.id.tvStatPing)
+        tvStatNet = findViewById(R.id.tvStatNet)
+        tvStatLag = findViewById(R.id.tvStatLag)
         dots = findViewById(R.id.dots)
         tvGameName = findViewById(R.id.tvGameName)
+        tvSub = findViewById(R.id.tvSub)
         tvEmpty = findViewById(R.id.tvEmpty)
-        tvStatus = findViewById(R.id.tvStatus)
-        tvDevice = findViewById(R.id.tvDevice)
-        tvRamDetail = findViewById(R.id.tvRamDetail)
-        tvModeInfo = findViewById(R.id.tvModeInfo)
-        statusDot = findViewById(R.id.statusDot)
-        deviceDot = findViewById(R.id.deviceDot)
-        bracket = findViewById(R.id.bracket)
-        lagDot = findViewById(R.id.lagDot)
-        tvLagState = findViewById(R.id.tvLagState)
-        tvLagInfo = findViewById(R.id.tvLagInfo)
         btnPlay = findViewById(R.id.btnPlay)
-        btnPing = findViewById(R.id.btnPing)
-        modeViews = mapOf(
-            BoostMode.SMART to findViewById<View>(R.id.modeSmart),
-            BoostMode.PERFORMANCE to findViewById<View>(R.id.modePerformance),
-            BoostMode.BATTERY to findViewById<View>(R.id.modeBattery)
-        )
-        toolLagLabel = (findViewById<ViewGroup>(R.id.toolLag).getChildAt(1)) as TextView
+        toolLagLabel = findViewById(R.id.toolLag)
 
-        leftPanel.background = HudDrawable(this)
-        rightPanel.background = HudDrawable(this)
-        toolbar.background = HudDrawable(this, tick = false)
+        tray.background = TrayDrawable(this)
+        infoPanel.showEdge = false
+        infoPanel.setFill(0xF0B8281A.toInt(), 0xF0F06A1C.toInt())
         // A previous guard may have been killed with sync paused: put the setting back.
         if (!GameGuardService.active) SyncPause.restore(this)
 
-        sizePanels()
         applyInsets()
         setUpCarousel()
 
         mode = BoostMode.fromKey(prefs.getString(KEY_MODE, null))
-        for ((m, view) in modeViews) view.setOnClickListener { chooseMode(m) }
-        styleModes()
 
         btnPlay.isEnabled = false
         btnPlay.setOnClickListener { play() }
-        findViewById<View>(R.id.btnAdvanced).setOnClickListener { showAdvanced() }
-        btnPing.setOnClickListener { measurePing(manual = true) }
-        findViewById<View>(R.id.btnPrev).setOnClickListener { step(-1) }
-        findViewById<View>(R.id.btnNext).setOnClickListener { step(1) }
+        btnMore.setOnClickListener { showModePicker() }
+        findViewById<View>(R.id.statPing).setOnClickListener { measurePing(manual = true) }
+        findViewById<View>(R.id.statLag).setOnClickListener { showLagDetails() }
         findViewById<View>(R.id.btnMinimize).setOnClickListener { moveTaskToBack(true) }
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
-        findViewById<View>(R.id.btnModeHelp).setOnClickListener { showModeHelp() }
 
         findViewById<View>(R.id.toolClear).setOnClickListener { toolClearRam() }
         findViewById<View>(R.id.toolNet).setOnClickListener { toolNetwork() }
         findViewById<View>(R.id.toolAudio).setOnClickListener { toolAudio() }
-        findViewById<View>(R.id.toolLag).setOnClickListener { toolAntiLag() }
+        toolLagLabel.setOnClickListener { toolAntiLag() }
         findViewById<View>(R.id.toolStorage).setOnClickListener { toolStorage() }
         findViewById<View>(R.id.toolConfig).setOnClickListener { toolConfig() }
 
-        gaugePing.show(0f, "--", "PING", Palette.GREY)
-        setStatus("Ready to boost", Palette.BLUE)
+        tvSub.text = idleSub()
 
         prepareEntrance()
         root.post { playEntrance() }
@@ -220,19 +193,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** The UI stays compact on big screens: the game row never grows past a fixed height. */
-    private fun sizePanels() {
-        val cap = (150 * resources.displayMetrics.density).toInt()
-        carouselFrame.doOnLayout {
-            if (it.height > cap) {
-                val lp = it.layoutParams as android.widget.LinearLayout.LayoutParams
-                lp.height = cap
-                lp.weight = 0f
-                it.layoutParams = lp
-            }
-        }
-    }
-
     private fun setUpCarousel() {
         recycler.layoutManager = layoutManager
         recycler.overScrollMode = View.OVER_SCROLL_NEVER
@@ -250,31 +210,26 @@ class MainActivity : AppCompatActivity() {
         recycler.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCarouselLook() }
     }
 
-    // ---- Entrance and idle animation ------------------------------------------------
+    // ---- Entrance animation ----------------------------------------------------------
 
     private fun prepareEntrance() {
         val d = resources.displayMetrics.density
-        header.alpha = 0f
-        header.translationY = -14f * d
-        leftPanel.alpha = 0f
-        leftPanel.translationX = -40f * d
-        rightPanel.alpha = 0f
-        rightPanel.translationX = 40f * d
-        centerColumn.alpha = 0f
-        centerColumn.translationY = 20f * d
-        toolbar.alpha = 0f
-        toolbar.translationY = 28f * d
+        tray.alpha = 0f
+        tray.translationY = -30f * d
+        carouselFrame.alpha = 0f
+        carouselFrame.translationY = 24f * d
+        dots.alpha = 0f
     }
 
     private fun playEntrance() {
         var delay = 80L
-        for (v in listOf(header, leftPanel, rightPanel, centerColumn, toolbar)) {
+        for (v in listOf(tray, carouselFrame, dots)) {
             v.animate()
                 .alpha(1f).translationX(0f).translationY(0f)
-                .setStartDelay(delay).setDuration(520)
+                .setStartDelay(delay).setDuration(560)
                 .setInterpolator(DecelerateInterpolator(2f))
                 .start()
-            delay += 80
+            delay += 110
         }
     }
 
@@ -296,34 +251,59 @@ class MainActivity : AppCompatActivity() {
         val empty = found.isEmpty()
         tvEmpty.visibility = if (empty) View.VISIBLE else View.GONE
         recycler.visibility = if (empty) View.INVISIBLE else View.VISIBLE
+        stage.visibility = if (empty) View.INVISIBLE else View.VISIBLE
+        infoPanel.visibility = if (empty) View.INVISIBLE else View.VISIBLE
+        btnMore.visibility = if (empty) View.INVISIBLE else View.VISIBLE
         btnPlay.isEnabled = !empty
         tvGameName.text = ""
         dots.set(found.size, 0)
-        bracket.visibility = if (empty) View.GONE else bracket.visibility
         if (empty) {
             recycler.adapter = null
             return
         }
 
         recycler.doOnLayout {
-            val maxItem = (84 * resources.displayMetrics.density).toInt()
-            val itemSize = (it.height * 0.62f).toInt().coerceIn(1, maxItem)
-            val gap = (itemSize * 0.16f).toInt()
-            // Padding on both sides lets the first and last game slide into the middle.
-            val pad = ((it.width - itemSize) / 2 - gap).coerceAtLeast(0)
-            // Top and bottom padding keeps the cards in the middle of the row, with room to grow.
-            val padV = ((it.height - itemSize) / 2).coerceAtLeast(0)
-            it.setPadding(pad, padV, pad, padV)
+            val d = resources.displayMetrics.density
+            val frameW = it.width
+            val frameH = it.height
 
-            // The target-lock brackets frame the game in the middle (it is scaled up to 1.22x).
-            val box = (itemSize * 1.22f + 10 * resources.displayMetrics.density).toInt()
-            bracket.layoutParams = (bracket.layoutParams as ViewGroup.LayoutParams).also { lp ->
-                lp.width = box
-                lp.height = box
+            // One big card in the middle; its height is capped so it stays a compact size.
+            var cardH = min(frameH * 0.60f, 172f * d).toInt()
+            var cardW = (cardH * 1.7f).toInt()
+            if (cardW > frameW * 0.5f) {
+                cardW = (frameW * 0.5f).toInt()
+                cardH = (cardW / 1.7f).toInt()
             }
-            bracket.visibility = View.VISIBLE
+            val panelH = (cardH * 0.44f).toInt()
+            // The card plus the platform under it, centred a little above the middle.
+            val groupH = cardH + (32f * d).toInt()
+            val padV = ((frameH - groupH) * 0.45f).toInt().coerceAtLeast(0)
+            val gap = (cardW * 0.05f).toInt()
+            // Padding on both sides lets the first and last game slide into the middle.
+            val pad = ((frameW - cardW) / 2 - gap).coerceAtLeast(0)
+            it.setPadding(pad, padV, pad, 0)
 
-            recycler.adapter = GameAdapter(games, itemSize, gap) { pos -> onGameTapped(pos) }
+            val cardLeft = (frameW - cardW) / 2
+            stage.setCard(frameW / 2f, padV.toFloat(), cardW.toFloat(), cardH.toFloat())
+
+            // The info panel sits on the bottom of the selected card. Its width is worked out so
+            // its slanted sides continue the card's own sides.
+            val panelW = (cardW - SlantFrame.SLOPE * (cardH - panelH)).toInt()
+            infoPanel.layoutParams = FrameLayout.LayoutParams(
+                panelW, panelH, Gravity.TOP or Gravity.START
+            ).apply {
+                leftMargin = cardLeft
+                topMargin = padV + cardH - panelH
+            }
+            val moreSize = (22f * d).toInt()
+            btnMore.layoutParams = FrameLayout.LayoutParams(
+                moreSize, moreSize, Gravity.TOP or Gravity.START
+            ).apply {
+                leftMargin = cardLeft + cardW - moreSize - (12f * d).toInt()
+                topMargin = padV + (9f * d).toInt()
+            }
+
+            recycler.adapter = GameAdapter(games, cardW, cardH, gap) { pos -> onGameTapped(pos) }
 
             val last = prefs.getString(KEY_LAST, null)
             val index = games.indexOfFirst { g -> g.packageName == last }
@@ -338,26 +318,22 @@ class MainActivity : AppCompatActivity() {
         if (pos != selected) recycler.smoothScrollToPosition(pos)
     }
 
-    private fun step(by: Int) {
-        val to = (selected + by).coerceIn(0, (games.size - 1).coerceAtLeast(0))
-        if (games.isNotEmpty() && to != selected) recycler.smoothScrollToPosition(to)
-    }
-
-    /** The game in the middle is bigger, brighter, outlined in blue and is outlined in blue. */
+    /** The card in the middle is full size and lit; the others are smaller and turn away. */
     private fun updateCarouselLook() {
         val center = recycler.width / 2f
         for (i in 0 until recycler.childCount) {
             val child = recycler.getChildAt(i)
-            val childCenter = (child.left + child.right) / 2f
-            val distance = abs(childCenter - center) / (child.width * 1.4f)
+            val offset = (child.left + child.right) / 2f - center
+            val distance = abs(offset) / (child.width * 1.1f)
             val t = (1f - distance).coerceIn(0f, 1f)
-            val scale = 0.78f + 0.44f * t
+            val scale = 0.64f + 0.36f * t
             child.scaleX = scale
             child.scaleY = scale
-            child.alpha = 0.42f + 0.58f * t
-            (child as? MaterialCardView)?.setStrokeColor(
-                ColorUtils.blendARGB(STROKE_IDLE, Palette.BLUE, t * t)
-            )
+            child.alpha = 0.55f + 0.45f * t
+            // Left cards turn their right side away, right cards their left side.
+            child.rotationY = (if (offset < 0f) -1f else 1f) * 30f * (1f - t)
+            (child as? SlantFrame)?.setLevel(t * t)
+            child.findViewById<View>(R.id.gameLabel)?.alpha = 1f - t
         }
     }
 
@@ -379,71 +355,68 @@ class MainActivity : AppCompatActivity() {
         dots.set(games.size, selected)
     }
 
-    // ---- Gauges and status -----------------------------------------------------------
+    // ---- Top bar and status ----------------------------------------------------------
 
     private fun refreshGauges() {
         val ram = DeviceStatus.ram(this)
         val used = if (ram.totalMb > 0) 1f - ram.availMb.toFloat() / ram.totalMb else 0f
-        gaugeRam.show(
+        ringRam.show(
             used, "${(used * 100f).roundToInt()}%", "RAM",
-            levelColor(used, 0.75f, 0.90f, Palette.BLUE)
+            levelColor(used, 0.75f, 0.90f, Palette.ACCENT)
         )
-        spark.push(used)
-        tvRamDetail.text = String.format(
-            Locale.US, "%.1f/%.1f GB",
-            (ram.totalMb - ram.availMb) / 1024f, ram.totalMb / 1024f
-        )
+        tvStatRam.text = String.format(Locale.US, "%.1f GB free", ram.availMb / 1024f)
 
         val battery = DeviceStatus.battery(this)
-        gaugeHeat.show(
+        ringHeat.show(
             (battery.tempC - 25f) / 25f,
-            String.format(Locale.US, "%.0f°C", battery.tempC), "HEAT",
-            levelColor(battery.tempC, 39f, 43f, Palette.GREEN)
+            String.format(Locale.US, "%.0f°", battery.tempC), "HEAT",
+            levelColor(battery.tempC, 39f, 43f, Palette.ACCENT)
         )
 
         val pct = battery.percent.coerceIn(0, 100)
-        gaugeBattery.show(
-            pct / 100f, "$pct%", "BATTERY",
-            if (pct < 20 && !battery.charging) Palette.RED else Palette.GREEN
+        ringBatt.show(
+            pct / 100f, "$pct%", "BATT",
+            if (pct < 20 && !battery.charging) Palette.RED else Palette.ACCENT
         )
 
-        updateDeviceState(used, battery.tempC)
+        val storage = ToolReports.storage()
+        ringStorage.show(
+            storage.usedFraction, "${(storage.usedFraction * 100f).roundToInt()}%", "DISK",
+            levelColor(storage.usedFraction, 0.85f, 0.95f, Palette.ACCENT)
+        )
+
+        tvStatNet.text = ToolReports.connection(this)
         updateLagWatch()
     }
 
-    /** The Lag Watch panel: what could make a game stutter right now. */
+    /** Lag Watch: what could make a game stutter right now. */
     private fun updateLagWatch() {
         val r = LagWatch.read(this, lastPing, pingKnown, mode == BoostMode.PERFORMANCE)
-        val color = when (r.level) {
-            LagWatch.Level.SMOOTH -> Palette.GREEN
-            LagWatch.Level.WATCH -> Palette.AMBER
-            LagWatch.Level.LAG -> Palette.RED
-        }
-        tvLagState.text = r.title
-        lagDot.backgroundTintList = ColorStateList.valueOf(color)
-        tvLagInfo.text = r.lines.joinToString("\n")
+        lag = r
+        tvStatLag.text = r.title
+        tvStatLag.setTextColor(
+            when (r.level) {
+                LagWatch.Level.SMOOTH -> Palette.GREEN
+                LagWatch.Level.WATCH -> Palette.AMBER
+                LagWatch.Level.LAG -> Palette.RED
+            }
+        )
+        if (SystemClock.uptimeMillis() >= statusUntil) tvSub.text = idleSub()
     }
 
-    private fun updateDeviceState(ramUsed: Float, tempC: Float) {
-        val (text, color) = when {
-            tempC >= 43f || DeviceStatus.isThrottling(this) -> "Running hot" to Palette.RED
-            ramUsed >= 0.85f -> "Memory is full" to Palette.AMBER
-            ramUsed >= 0.75f -> "Boost recommended" to Palette.AMBER
-            else -> "Device optimized" to Palette.GREEN
-        }
-        tvDevice.text = text
-        deviceDot.backgroundTintList = ColorStateList.valueOf(color)
+    private fun modeName() = when (mode) {
+        BoostMode.SMART -> "Smart boost"
+        BoostMode.PERFORMANCE -> "Performance"
+        BoostMode.BATTERY -> "Battery saver"
     }
+
+    private fun idleSub() = "${modeName()} · ${lag?.title ?: "Ready"}"
 
     private fun showPing(ping: Int?) {
-        if (ping == null) {
-            gaugePing.show(0f, "--", "PING", Palette.RED)
-        } else {
-            gaugePing.show(
-                max(0.08f, 1f - ping / 200f), "$ping ms", "PING",
-                levelColor(ping.toFloat(), 100f, 150f, Palette.CYAN)
-            )
-        }
+        tvStatPing.text = if (ping == null) "Offline" else "$ping ms"
+        tvStatPing.setTextColor(
+            if (ping == null) Palette.RED else levelColor(ping.toFloat(), 100f, 150f, Palette.TEXT)
+        )
     }
 
     /** The normal colour while the value is fine, amber when it is getting high, red when too high. */
@@ -453,21 +426,31 @@ class MainActivity : AppCompatActivity() {
         else -> ok
     }
 
-    private fun setStatus(text: String, dot: Int) {
-        tvStatus.text = text
-        statusDot.backgroundTintList = ColorStateList.valueOf(dot)
+    /** Shows [text] under the game name for a few seconds. [tone] is Palette.RED for problems. */
+    private fun setStatus(text: String, tone: Int) {
+        tvSub.text = text
+        tvSub.setTextColor(if (tone == Palette.RED) 0xFFFFE08A.toInt() else 0xFFFFE9D6.toInt())
+        statusUntil = SystemClock.uptimeMillis() + 7000
+        tvSub.removeCallbacks(restoreSub)
+        tvSub.postDelayed(restoreSub, 7100)
+    }
+
+    private val restoreSub = Runnable {
+        if (SystemClock.uptimeMillis() >= statusUntil && !busy) {
+            tvSub.setTextColor(0xFFFFE9D6.toInt())
+            tvSub.text = idleSub()
+        }
     }
 
     private fun measurePing(manual: Boolean) {
         if (pinging) return
         pinging = true
-        if (manual) btnPing.text = "…"
+        if (manual) tvStatPing.text = "…"
         executor.execute {
             val ping = PingChecker.measure()
             runOnUiThread {
                 pinging = false
                 if (gone()) return@runOnUiThread
-                btnPing.text = "Ping"
                 lastPing = ping
                 pingKnown = true
                 showPing(ping)
@@ -483,31 +466,52 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun showLagDetails() {
+        val r = LagWatch.read(this, lastPing, pingKnown, mode == BoostMode.PERFORMANCE)
+        val advice = when (r.level) {
+            LagWatch.Level.SMOOTH ->
+                "Nothing here is likely to make the game stutter. SyncBoost keeps watching while you play."
+            else ->
+                "Low memory: tap Clear RAM. Heat: take the case off, stop charging while you play " +
+                    "and lower the brightness. Slow network: move closer to the router."
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Lag Watch: ${r.title}")
+            .setMessage(
+                r.lines.joinToString("\n") + "\n\n" + advice + "\n\n" +
+                    "Android doesn't let an app read a game's frame rate, so SyncBoost watches " +
+                    "the things that cause stutter instead."
+            )
+            .setPositiveButton("Got it", null)
+            .show()
+    }
+
     // ---- Boost mode ------------------------------------------------------------------
 
     private fun chooseMode(m: BoostMode) {
         if (busy || m == mode) return
         mode = m
         prefs.edit().putString(KEY_MODE, m.key).apply()
-        styleModes()
+        tvSub.text = idleSub()
         root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
-    private fun styleModes() {
-        for ((m, view) in modeViews) {
-            val on = m == mode
-            view.setBackgroundResource(if (on) R.drawable.bg_mode_selected else R.drawable.bg_mode_idle)
-            val group = view as ViewGroup
-            val title = group.getChildAt(0) as TextView
-            val sub = group.getChildAt(1) as TextView
-            title.setTextColor(if (on) Palette.TEXT else Palette.DIM)
-            sub.setTextColor(if (on) 0xFFD6ECFF.toInt() else Palette.GREY)
-        }
-        tvModeInfo.text = when (mode) {
-            BoostMode.SMART -> "Clears once · mutes all but priority"
-            BoostMode.PERFORMANCE -> "Clears twice · alarms only · strict Lag Watch"
-            BoostMode.BATTERY -> "Clears once · keeps notifications"
-        }
+    private fun showModePicker() {
+        val modes = BoostMode.values()
+        val labels = arrayOf(
+            "Smart: recommended",
+            "Performance: deepest cleanup",
+            "Battery saver: gentle, longer play"
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Boost mode")
+            .setSingleChoiceItems(labels, modes.indexOf(mode)) { dialog, which ->
+                chooseMode(modes[which])
+                dialog.dismiss()
+            }
+            .setNeutralButton("What do they do?") { _, _ -> showModeHelp() }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showModeHelp() {
@@ -557,7 +561,7 @@ class MainActivity : AppCompatActivity() {
                 when (items[which]) {
                     "Stop the game guard" -> {
                         GameGuardService.stop(this)
-                        setStatus("Guard stopped", Palette.BLUE)
+                        setStatus("Guard stopped", Palette.ACCENT)
                     }
                     "Setup and permissions" -> showSetup()
                     "Options" -> showAdvanced()
@@ -813,7 +817,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshToolStates() {
         val on = DndController.hasAccess(this) && DndController.isOn(this)
         toolLagLabel.text = if (on) "Anti-Lag on" else "Anti-Lag"
-        toolLagLabel.setTextColor(if (on) Palette.GREEN else Palette.DIM)
+        toolLagLabel.setTextColor(if (on) Palette.GREEN else Palette.TEXT)
     }
 
     // ---- Boost & Play ----------------------------------------------------------------
@@ -867,8 +871,12 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (gone()) return@runOnUiThread
                 refreshGauges() // the RAM ring drops here
-                if (checkNet) btnPlay.showProgress("Checking network", 0.8f, 900)
-                else btnPlay.showProgress("Finishing", 0.8f, 400)
+                if (checkNet) {
+                    setStatus("Checking network…", Palette.AMBER)
+                    btnPlay.showProgress("Checking network", 0.8f, 900)
+                } else {
+                    btnPlay.showProgress("Finishing", 0.8f, 400)
+                }
             }
 
             val ping = if (checkNet) PingChecker.measure() else null

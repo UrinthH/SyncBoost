@@ -80,9 +80,9 @@ class WordmarkView @JvmOverloads constructor(
         sweepShader = LinearGradient(
             0f, 0f, bandWidth, 0f,
             intArrayOf(
-                Color.argb(0, 47, 155, 255),
-                Color.argb(255, 47, 155, 255),
-                Color.argb(0, 47, 155, 255)
+                Color.argb(0, 255, 122, 24),
+                Color.argb(255, 255, 122, 24),
+                Color.argb(0, 255, 122, 24)
             ),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
@@ -105,7 +105,7 @@ class WordmarkView @JvmOverloads constructor(
             glowKey = key
             glowPaint.shader = RadialGradient(
                 iconCx, iconCy, iconSize * 1.15f,
-                intArrayOf(Color.argb(150, 47, 155, 255), Color.argb(0, 47, 155, 255)),
+                intArrayOf(Color.argb(150, 255, 122, 24), Color.argb(0, 255, 122, 24)),
                 null, Shader.TileMode.CLAMP
             )
         }
@@ -227,7 +227,7 @@ class WordmarkView @JvmOverloads constructor(
         const val FINAL_SPACING = 0.10f
 
         val TEXT_COLOR = Color.rgb(238, 242, 247)
-        val ACCENT = Color.rgb(47, 155, 255)
+        val ACCENT = Color.rgb(255, 122, 24)
 
         fun textPaint(face: Typeface) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = face

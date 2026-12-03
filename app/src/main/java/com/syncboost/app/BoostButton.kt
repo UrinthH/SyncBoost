@@ -5,7 +5,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.LinearGradient
 import android.graphics.Path
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
@@ -13,15 +15,15 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 
 /**
- * The main action button: a cut-corner blue plate with fine diagonal stripes. While boosting it
- * becomes a progress bar, the stripes move, and the name of the current step shows on it.
+ * The main action button: a glossy orange plate that leans right, like the cards. While boosting
+ * it becomes a progress bar, the stripes move, and the percentage shows on it.
  */
 class BoostButton @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    var idleLabel = "BOOST & PLAY"
+    var idleLabel = "START"
         set(value) {
             field = value
             invalidate()
@@ -31,23 +33,32 @@ class BoostButton @JvmOverloads constructor(
     private val plate = Path()
     private val stripe = Path()
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(46, 255, 255, 255) }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 5f * density
+        color = Palette.ACCENT_LIGHT
+        alpha = 70
+    }
+    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1.2f * density
+        color = Color.argb(200, 255, 226, 180)
+    }
     private val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 3f * density
-        color = Color.argb(34, 255, 255, 255)
+        color = Color.argb(40, 255, 255, 255)
     }
-    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = Color.WHITE
-    }
+    private val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-        letterSpacing = 0.16f
+        letterSpacing = 0.14f
+        setShadowLayer(2f * density, 0f, 1f * density, Color.argb(90, 80, 20, 0))
     }
 
     private var busy = false
-    private var stage = ""
     private var progress = 0f
     private var progressAnim: ValueAnimator? = null
     private var shift = 0f
@@ -59,9 +70,10 @@ class BoostButton @JvmOverloads constructor(
     }
 
     /** Turns the button into a progress bar and fills it up to [target] (0..1). */
+    @Suppress("UNUSED_PARAMETER")
     fun showProgress(stage: String, target: Float, durationMs: Long) {
         busy = true
-        this.stage = stage
+        contentDescription = stage
         startShift()
         progressAnim?.cancel()
         progressAnim = ValueAnimator.ofFloat(progress, target.coerceIn(0f, 1f)).apply {
@@ -81,6 +93,7 @@ class BoostButton @JvmOverloads constructor(
         stopShift()
         busy = false
         progress = 0f
+        contentDescription = null
         invalidate()
     }
 
@@ -111,51 +124,49 @@ class BoostButton @JvmOverloads constructor(
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        val c = 9f * density
-        val width = w.toFloat()
-        val height = h.toFloat()
-        plate.reset()
-        plate.moveTo(c, 0f)
-        plate.lineTo(width, 0f)
-        plate.lineTo(width, height - c)
-        plate.lineTo(width - c, height)
-        plate.lineTo(0f, height)
-        plate.lineTo(0f, c)
-        plate.close()
+        val inset = 3f * density
+        slantedPath(plate, inset, inset, w - inset, h - inset, 0.22f, 7f * density)
     }
+
+    private fun gradient(top: Int, bottom: Int) =
+        LinearGradient(0f, 0f, 0f, height.toFloat(), top, bottom, Shader.TileMode.CLAMP)
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        val pressed = isPressed && !busy
+        val active = isEnabled
+        if (active) canvas.drawPath(plate, glowPaint)
+
         canvas.save()
         canvas.clipPath(plate)
-
         if (busy) {
-            fillPaint.color = Color.argb(255, 14, 24, 46)
+            fillPaint.shader = null
+            fillPaint.color = Color.argb(255, 40, 22, 12)
             canvas.drawRect(0f, 0f, w, h, fillPaint)
             val fillX = w * progress
-            fillPaint.color = BLUE
+            fillPaint.shader = gradient(Palette.ACCENT_LIGHT, Palette.ACCENT)
             canvas.drawRect(0f, 0f, fillX, h, fillPaint)
             drawStripes(canvas, w, h, fillX)
-            canvas.drawRect(fillX - 2f * density, 0f, fillX, h, edgePaint)
+            canvas.drawRect(fillX - 2f * density, 0f, fillX, h, headPaint)
         } else {
-            fillPaint.color = when {
-                !isEnabled -> Color.argb(255, 38, 48, 70)
-                pressed -> BLUE_PRESSED
-                else -> BLUE
+            fillPaint.shader = when {
+                !active -> gradient(Color.rgb(70, 58, 50), Color.rgb(46, 38, 32))
+                isPressed -> gradient(Palette.ACCENT, Palette.ACCENT_DEEP)
+                else -> gradient(Palette.ACCENT_LIGHT, Palette.ACCENT)
             }
             canvas.drawRect(0f, 0f, w, h, fillPaint)
-            if (isEnabled) drawStripes(canvas, w, h, w)
+            if (active) canvas.drawRect(0f, 0f, w, h * 0.46f, glossPaint)
         }
         canvas.restore()
+        edgePaint.alpha = if (active) 200 else 60
+        canvas.drawPath(plate, edgePaint)
 
-        val label = if (busy) "${stage.uppercase()}  ${(progress * 100f).toInt()}%" else idleLabel
-        textPaint.textSize = h * 0.40f
-        textPaint.color = if (isEnabled) Color.WHITE else Color.rgb(120, 134, 160)
-        val maxWidth = w * 0.88f
+        val label = if (busy) "${(progress * 100f).toInt()}%" else idleLabel
+        textPaint.textSize = h * 0.42f
+        textPaint.color = if (active) Color.WHITE else Color.rgb(140, 126, 114)
+        val maxWidth = w * 0.80f
         val natural = textPaint.measureText(label)
         if (natural > maxWidth) textPaint.textSize *= maxWidth / natural
         val baseline = h / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
@@ -176,10 +187,5 @@ class BoostButton @JvmOverloads constructor(
         }
         canvas.drawPath(stripe, stripePaint)
         canvas.restoreToCount(save)
-    }
-
-    private companion object {
-        val BLUE = Palette.BLUE
-        val BLUE_PRESSED = Color.rgb(30, 120, 220)
     }
 }

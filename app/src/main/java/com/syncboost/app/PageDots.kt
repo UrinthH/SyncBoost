@@ -23,7 +23,7 @@ class PageDots @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.BLUE }
+    private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.ACCENT }
     private val pill = RectF()
 
     private var count = 0

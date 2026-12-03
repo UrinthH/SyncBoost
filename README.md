@@ -5,7 +5,7 @@ A small Android game booster. Open it, swipe to your game, tap **Boost & Play**.
 ## How it works
 
 1. **Intro**: a 3 second landscape intro on a plain dark screen, then the home screen over a slowly flying 3D tunnel.
-2. **Home screen** (compact): segmented meters (RAM, heat, battery, ping) and a RAM wave on the left, your auto-detected games in the middle (swipe, arrows or tap), Boost mode and **Lag Watch** on the right, and small tools along the bottom: Clear RAM, Network, Anti-Lag, Storage, Game files.
+2. **Home screen** (compact): a bar across the top with live rings (RAM, heat, battery, storage) and readings (free RAM, ping, network, **Lag Watch**), your auto-detected games on a stage in the middle (swipe or tap; the selected card is big and the others turn away), and on the selected card: the game name, the boost mode, small tools (Clear RAM, Network, Audio, Anti-Lag, Storage, Game files) and the **Start** button. The ⋮ button on the card picks the boost mode.
 3. **Boost & Play**:
    1. Clears background apps and checks your ping.
    2. If the force-stop helper is on, force-stops your running user apps (never system apps, SyncBoost, your launcher, your keyboard or the game).
@@ -82,14 +82,15 @@ app/src/main/java/com/syncboost/app/
   MainActivity.kt          home screen: swipe row, Boost & Play
   GameDetector.kt          finds installed games automatically
   GameAdapter.kt           the cards in the swipe row
-  StatBar.kt               segmented meter (RAM, heat, battery, ping)
-  HudDrawable.kt           cut-corner panel background
-  BracketView.kt           target-lock brackets around the selected game
+  RingStat.kt              small ring gauge in the top bar
+  TrayDrawable.kt          the dark top bar shape
+  SlantFrame.kt            the leaning card / panel shape with an orange outline
+  StageView.kt             the glow and round platform under the selected card
+  Shapes.kt                helper for the leaning, rounded outlines
   LagWatch.kt              reads RAM, heat (thermal headroom) and ping to spot stutter causes
   SyncPause.kt             pauses background sync while you play, then restores it
-  SparkView.kt             the live RAM wave
   PageDots.kt              dots under the game row
-  BoostButton.kt           the Boost & Play button that fills as it works
+  BoostButton.kt           the Start button that fills as it works
   BoostMode.kt             Smart / Performance / Battery Saver
   BoostFlow.kt             which apps to stop, opening the game
   HelperLink.kt            talks to the optional Helper app

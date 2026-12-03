@@ -147,7 +147,7 @@ class BoostBackgroundView @JvmOverloads constructor(
         val squash = Matrix().apply { setScale(1f, h.toFloat() / w, cx, cy) }
         glowPaint.shader = RadialGradient(
             cx, cy, w * 0.34f,
-            intArrayOf(Color.argb(120, 47, 155, 255), Color.argb(0, 47, 155, 255)),
+            intArrayOf(Color.argb(120, 255, 122, 24), Color.argb(0, 255, 122, 24)),
             null, Shader.TileMode.CLAMP
         ).also { it.setLocalMatrix(squash) }
     }
@@ -224,7 +224,7 @@ class BoostBackgroundView @JvmOverloads constructor(
             ringAlpha[i] = edge * (0.45f + 0.55f * (1f - s)) * bright
             ringWidth[i] = (0.8f + 1.6f / (0.5f + u)) * density
             // Teal near, blue far, and the whole tunnel glows whiter the faster we fly.
-            ringColor[i] = lerpColor(lerpColor(TEAL, BLUE, s), HOT, boostLevel * 0.6f)
+            ringColor[i] = lerpColor(lerpColor(TEAL, DEEP, s), HOT, boostLevel * 0.6f)
         }
 
         // Ring outlines.
@@ -350,11 +350,11 @@ class BoostBackgroundView @JvmOverloads constructor(
         const val BLUR_DP = 1.1f
         const val TWO_PI = 6.2831855f
 
-        val BACKGROUND = Color.rgb(4, 8, 20)
-        val TEAL = Palette.BLUE_LIGHT
-        val BLUE = Palette.BLUE_DEEP
-        val STREAK = Color.rgb(205, 226, 255)
-        val HOT = Color.rgb(190, 232, 255)
+        val BACKGROUND = Color.rgb(9, 6, 5)
+        val TEAL = Palette.ACCENT_LIGHT
+        val DEEP = Palette.ACCENT_DEEP
+        val STREAK = Color.rgb(255, 226, 190)
+        val HOT = Color.rgb(255, 214, 160)
 
         // Far, middle and near streaks.
         val PARTICLE_ALPHA = floatArrayOf(0.35f, 0.60f, 0.95f)
