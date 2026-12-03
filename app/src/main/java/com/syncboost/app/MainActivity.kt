@@ -149,6 +149,7 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.toolClear).setOnClickListener { toolClearRam() }
         findViewById<View>(R.id.toolNet).setOnClickListener { toolNetwork() }
+        findViewById<View>(R.id.toolAudio).setOnClickListener { toolAudio() }
         findViewById<View>(R.id.toolLag).setOnClickListener { toolAntiLag() }
         findViewById<View>(R.id.toolStorage).setOnClickListener { toolStorage() }
         findViewById<View>(R.id.toolConfig).setOnClickListener { toolConfig() }
@@ -715,6 +716,29 @@ class MainActivity : AppCompatActivity() {
         }
         DndController.set(this, !DndController.isOn(this), mode.dndFilter)
         refreshToolStates()
+    }
+
+    private fun toolAudio() {
+        val route = AudioReport.route(this)
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle("Earphone delay")
+            .setMessage(AudioReport.text(this, route))
+            .setPositiveButton("Got it", null)
+        if (route.kind == AudioReport.Kind.BLUETOOTH) {
+            builder.setNeutralButton("Developer options") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this,
+                        "Turn on Developer options first: Settings, About phone, tap Build number 7 times.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            builder.setNegativeButton("Bluetooth") { _, _ -> openSettings(Settings.ACTION_BLUETOOTH_SETTINGS) }
+        }
+        builder.show()
     }
 
     private fun toolConfig() {
