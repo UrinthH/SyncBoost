@@ -4,17 +4,17 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     app:cardBackgroundColor="#E60B1322"
-    app:cardCornerRadius="12dp"
+    app:cardCornerRadius="4dp"
     app:cardElevation="0dp"
-    app:strokeColor="#26FFFFFF"
-    app:strokeWidth="2dp">
+    app:strokeColor="#33FFFFFF"
+    app:strokeWidth="1dp">
 
     <ImageView
         android:id="@+id/gameIcon"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
-        android:padding="6dp"
-        android:scaleType="fitCenter" />
+        android:padding="0dp"
+        android:scaleType="centerCrop" />
 
 </com.google.android.material.card.MaterialCardView>

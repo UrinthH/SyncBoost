@@ -5,7 +5,7 @@ A small Android game booster. Open it, swipe to your game, tap **Boost & Play**.
 ## How it works
 
 1. **Intro**: a 3 second landscape intro on a plain dark screen, then the home screen over a slowly flying 3D tunnel.
-2. **Home screen** (compact): live gauges (RAM, temperature, battery, ping) and a RAM wave on the left, your auto-detected games in the middle (swipe, arrows or tap), Boost mode on the right, and small tools along the bottom: Clear RAM, Network, Anti-Lag, Storage, Game files.
+2. **Home screen** (compact): segmented meters (RAM, heat, battery, ping) and a RAM wave on the left, your auto-detected games in the middle (swipe, arrows or tap), Boost mode and **Lag Watch** on the right, and small tools along the bottom: Clear RAM, Network, Anti-Lag, Storage, Game files.
 3. **Boost & Play**:
    1. Clears background apps and checks your ping.
    2. If the force-stop helper is on, force-stops your running user apps (never system apps, SyncBoost, your launcher, your keyboard or the game).
@@ -21,7 +21,7 @@ To use it: install `helper-debug.apk` (if Play Protect blocks it, turn off "Scan
 
 ### Game guard (keeps SyncBoost alive while you play)
 
-Boost & Play starts a foreground service with a notification. Android doesn't close it when you leave the app. Every few seconds it checks free memory, heat and your connection. If memory runs low it clears background apps again. It can't read the game's FPS (Android doesn't allow that) and it can't cool the hardware, so heat and network problems are shown in the notification, not fixed. For phones that still kill it, allow **Keep running in background** in Setup. It stops itself after 3 hours, or with the Stop button.
+Boost & Play starts a foreground service with a notification. Android doesn't close it when you leave the app. **Lag Watch** (also live on the home screen) reads free memory, heat (including Android's own thermal forecast) and ping every few seconds. In Performance mode it reacts earlier and clears again sooner. While the guard runs, SyncBoost also pauses automatic background sync (Options > *Pause background sync*) and turns it back on when the guard stops. If memory runs low it clears background apps again. It can't read the game's FPS (Android doesn't allow that) and it can't cool the hardware, so heat and network problems are shown in the notification, not fixed. For phones that still kill it, allow **Keep running in background** in Setup. It stops itself after 3 hours, or with the Stop button.
 
 ### Game files (PUBG Mobile / PUBG Flash)
 
@@ -82,7 +82,11 @@ app/src/main/java/com/syncboost/app/
   MainActivity.kt          home screen: swipe row, Boost & Play
   GameDetector.kt          finds installed games automatically
   GameAdapter.kt           the cards in the swipe row
-  RingGauge.kt             animated round gauge (RAM, temperature, battery, ping)
+  StatBar.kt               segmented meter (RAM, heat, battery, ping)
+  HudDrawable.kt           cut-corner panel background
+  BracketView.kt           target-lock brackets around the selected game
+  LagWatch.kt              reads RAM, heat (thermal headroom) and ping to spot stutter causes
+  SyncPause.kt             pauses background sync while you play, then restores it
   SparkView.kt             the live RAM wave
   PageDots.kt              dots under the game row
   BoostButton.kt           the Boost & Play button that fills as it works

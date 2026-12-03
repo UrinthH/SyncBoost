@@ -15,7 +15,6 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import java.util.concurrent.Executors
-import kotlin.math.max
 
 /**
  * Runs in the background while you play, so Android doesn't close SyncBoost when you leave it.
@@ -38,6 +37,8 @@ class GameGuardService : Service() {
     private var freedTotal = 0L
     private var lastText = ""
     private var alive = false
+    private var strict = false
+    private var pausedSync = false
 
     @Volatile private var busy = false
     @Volatile private var ping: Int? = null
@@ -52,6 +53,7 @@ class GameGuardService : Service() {
         }
         game = intent.getStringExtra(EXTRA_PKG) ?: ""
         label = intent.getStringExtra(EXTRA_LABEL) ?: game
+        strict = intent.getBooleanExtra(EXTRA_STRICT, false)
         if (game.isEmpty()) {
             stopSelf()
             return START_NOT_STICKY
@@ -67,6 +69,10 @@ class GameGuardService : Service() {
             this, NOTIF_ID, notification("Starting…"),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         )
+        if (intent.getBooleanExtra(EXTRA_PAUSE_SYNC, false)) {
+            SyncPause.pause(this)
+            pausedSync = true
+        }
         active = true
         alive = true
         handler.removeCallbacks(tick)
@@ -83,12 +89,10 @@ class GameGuardService : Service() {
                 return
             }
 
-            val ram = DeviceStatus.ram(this@GameGuardService)
-            val lowFloor = max(LOW_FLOOR_MB, ram.totalMb * 12 / 100)
-            val low = ram.availMb < lowFloor
-            val hot = DeviceStatus.isThrottling(this@GameGuardService)
+            val reading = LagWatch.read(this@GameGuardService, ping, pingKnown, strict)
+            val gap = if (strict) CLEAR_GAP_STRICT_MS else CLEAR_GAP_MS
 
-            if (low && !busy && now - lastClear > CLEAR_GAP_MS) {
+            if (reading.needsClear && !busy && now - lastClear > gap) {
                 busy = true
                 lastClear = now
                 worker.execute {
@@ -108,12 +112,10 @@ class GameGuardService : Service() {
                 }
             }
 
-            val p = ping
-            val text = when {
-                hot -> "Phone is hot. Lower graphics if it lags."
-                busy -> "Low memory. Clearing background apps…"
-                pingKnown && (p == null || p >= 180) -> "Network is slow."
-                else -> "Smooth. ${ram.availMb} MB free" +
+            val text = if (busy) {
+                "${reading.title}. Clearing background apps…"
+            } else {
+                reading.title + ". " + reading.lines[0] + ", " + reading.lines[2] +
                     if (freedTotal > 0) ", freed $freedTotal MB" else ""
             }
             if (text != lastText) {
@@ -126,6 +128,7 @@ class GameGuardService : Service() {
     }
 
     override fun onDestroy() {
+        if (pausedSync) SyncPause.restore(this)
         alive = false
         active = false
         handler.removeCallbacks(tick)
@@ -175,19 +178,26 @@ class GameGuardService : Service() {
         private const val ACTION_STOP = "com.syncboost.app.STOP_GUARD"
         private const val EXTRA_PKG = "pkg"
         private const val EXTRA_LABEL = "label"
+        private const val EXTRA_STRICT = "strict"
+        private const val EXTRA_PAUSE_SYNC = "pause_sync"
         private const val CHANNEL_ID = "guard"
         private const val NOTIF_ID = 17
 
         private const val TICK_MS = 4000L
         private const val CLEAR_GAP_MS = 20_000L
+        private const val CLEAR_GAP_STRICT_MS = 12_000L
         private const val PING_EVERY_MS = 30_000L
-        private const val LOW_FLOOR_MB = 250L
         private const val MAX_RUN_MS = 3L * 60L * 60L * 1000L
 
-        fun start(context: Context, packageName: String, label: String) {
+        fun start(
+            context: Context, packageName: String, label: String,
+            strict: Boolean, pauseSync: Boolean
+        ) {
             val intent = Intent(context, GameGuardService::class.java)
                 .putExtra(EXTRA_PKG, packageName)
                 .putExtra(EXTRA_LABEL, label)
+                .putExtra(EXTRA_STRICT, strict)
+                .putExtra(EXTRA_PAUSE_SYNC, pauseSync)
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context, intent)
             } catch (e: Exception) {

@@ -12,7 +12,6 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -54,10 +53,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toolbar: View
     private lateinit var carouselFrame: View
     private lateinit var recycler: RecyclerView
-    private lateinit var gaugeRam: RingGauge
-    private lateinit var gaugeHeat: RingGauge
-    private lateinit var gaugeBattery: RingGauge
-    private lateinit var gaugePing: RingGauge
+    private lateinit var gaugeRam: StatBar
+    private lateinit var gaugeHeat: StatBar
+    private lateinit var gaugeBattery: StatBar
+    private lateinit var gaugePing: StatBar
     private lateinit var spark: SparkView
     private lateinit var dots: PageDots
     private lateinit var tvGameName: TextView
@@ -67,6 +66,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvRamDetail: TextView
     private lateinit var tvModeInfo: TextView
     private lateinit var statusDot: View
+    private lateinit var bracket: BracketView
+    private lateinit var lagDot: View
+    private lateinit var tvLagState: TextView
+    private lateinit var tvLagInfo: TextView
     private lateinit var deviceDot: View
     private lateinit var btnPlay: BoostButton
     private lateinit var btnPing: MaterialButton
@@ -90,6 +93,8 @@ class MainActivity : AppCompatActivity() {
     private var busy = false
     private var pinging = false
     private var mode = BoostMode.SMART
+    private var lastPing: Int? = null
+    private var pingKnown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -120,6 +125,10 @@ class MainActivity : AppCompatActivity() {
         tvModeInfo = findViewById(R.id.tvModeInfo)
         statusDot = findViewById(R.id.statusDot)
         deviceDot = findViewById(R.id.deviceDot)
+        bracket = findViewById(R.id.bracket)
+        lagDot = findViewById(R.id.lagDot)
+        tvLagState = findViewById(R.id.tvLagState)
+        tvLagInfo = findViewById(R.id.tvLagInfo)
         btnPlay = findViewById(R.id.btnPlay)
         btnPing = findViewById(R.id.btnPing)
         modeViews = mapOf(
@@ -128,6 +137,12 @@ class MainActivity : AppCompatActivity() {
             BoostMode.BATTERY to findViewById<View>(R.id.modeBattery)
         )
         toolLagLabel = (findViewById<ViewGroup>(R.id.toolLag).getChildAt(1)) as TextView
+
+        leftPanel.background = HudDrawable(this)
+        rightPanel.background = HudDrawable(this)
+        toolbar.background = HudDrawable(this, tick = false)
+        // A previous guard may have been killed with sync paused: put the setting back.
+        if (!GameGuardService.active) SyncPause.restore(this)
 
         sizePanels()
         applyInsets()
@@ -284,6 +299,7 @@ class MainActivity : AppCompatActivity() {
         btnPlay.isEnabled = !empty
         tvGameName.text = ""
         dots.set(found.size, 0)
+        bracket.visibility = if (empty) View.GONE else bracket.visibility
         if (empty) {
             recycler.adapter = null
             return
@@ -298,6 +314,14 @@ class MainActivity : AppCompatActivity() {
             // Top and bottom padding keeps the cards in the middle of the row, with room to grow.
             val padV = ((it.height - itemSize) / 2).coerceAtLeast(0)
             it.setPadding(pad, padV, pad, padV)
+
+            // The target-lock brackets frame the game in the middle (it is scaled up to 1.22x).
+            val box = (itemSize * 1.22f + 10 * resources.displayMetrics.density).toInt()
+            bracket.layoutParams = (bracket.layoutParams as ViewGroup.LayoutParams).also { lp ->
+                lp.width = box
+                lp.height = box
+            }
+            bracket.visibility = View.VISIBLE
 
             recycler.adapter = GameAdapter(games, itemSize, gap) { pos -> onGameTapped(pos) }
 
@@ -373,17 +397,31 @@ class MainActivity : AppCompatActivity() {
         val battery = DeviceStatus.battery(this)
         gaugeHeat.show(
             (battery.tempC - 25f) / 25f,
-            String.format(Locale.US, "%.0f°", battery.tempC), "TEMP",
+            String.format(Locale.US, "%.0f°C", battery.tempC), "HEAT",
             levelColor(battery.tempC, 39f, 43f, Palette.GREEN)
         )
 
         val pct = battery.percent.coerceIn(0, 100)
         gaugeBattery.show(
-            pct / 100f, "$pct%", "BATT",
+            pct / 100f, "$pct%", "BATTERY",
             if (pct < 20 && !battery.charging) Palette.RED else Palette.GREEN
         )
 
         updateDeviceState(used, battery.tempC)
+        updateLagWatch()
+    }
+
+    /** The Lag Watch panel: what could make a game stutter right now. */
+    private fun updateLagWatch() {
+        val r = LagWatch.read(this, lastPing, pingKnown, mode == BoostMode.PERFORMANCE)
+        val color = when (r.level) {
+            LagWatch.Level.SMOOTH -> Palette.GREEN
+            LagWatch.Level.WATCH -> Palette.AMBER
+            LagWatch.Level.LAG -> Palette.RED
+        }
+        tvLagState.text = r.title
+        lagDot.backgroundTintList = ColorStateList.valueOf(color)
+        tvLagInfo.text = r.lines.joinToString("\n")
     }
 
     private fun updateDeviceState(ramUsed: Float, tempC: Float) {
@@ -399,10 +437,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun showPing(ping: Int?) {
         if (ping == null) {
-            gaugePing.show(0f, "--", "OFFLINE", Palette.RED)
+            gaugePing.show(0f, "--", "PING", Palette.RED)
         } else {
             gaugePing.show(
-                max(0.08f, 1f - ping / 200f), "$ping", "MS",
+                max(0.08f, 1f - ping / 200f), "$ping ms", "PING",
                 levelColor(ping.toFloat(), 100f, 150f, Palette.CYAN)
             )
         }
@@ -430,7 +468,10 @@ class MainActivity : AppCompatActivity() {
                 pinging = false
                 if (gone()) return@runOnUiThread
                 btnPing.text = "Ping"
+                lastPing = ping
+                pingKnown = true
                 showPing(ping)
+                updateLagWatch()
                 if (manual && !busy) {
                     setStatus(
                         if (ping == null) "No connection"
@@ -456,17 +497,15 @@ class MainActivity : AppCompatActivity() {
         for ((m, view) in modeViews) {
             val on = m == mode
             view.setBackgroundResource(if (on) R.drawable.bg_mode_selected else R.drawable.bg_mode_idle)
-            val icon = (view as ViewGroup).getChildAt(0) as ImageView
-            val texts = view.getChildAt(1) as ViewGroup
-            val title = texts.getChildAt(0) as TextView
-            val sub = texts.getChildAt(1) as TextView
-            icon.imageTintList = ColorStateList.valueOf(if (on) Palette.TEXT else Palette.DIM)
-            title.setTextColor(Palette.TEXT)
-            sub.setTextColor(if (on) 0xFFD6ECFF.toInt() else Palette.DIM)
+            val group = view as ViewGroup
+            val title = group.getChildAt(0) as TextView
+            val sub = group.getChildAt(1) as TextView
+            title.setTextColor(if (on) Palette.TEXT else Palette.DIM)
+            sub.setTextColor(if (on) 0xFFD6ECFF.toInt() else Palette.GREY)
         }
         tvModeInfo.text = when (mode) {
             BoostMode.SMART -> "Clears once · mutes all but priority"
-            BoostMode.PERFORMANCE -> "Clears twice · alarms only"
+            BoostMode.PERFORMANCE -> "Clears twice · alarms only · strict Lag Watch"
             BoostMode.BATTERY -> "Clears once · keeps notifications"
         }
     }
@@ -494,9 +533,10 @@ class MainActivity : AppCompatActivity() {
             "Mute notifications while playing",
             "Check network before launch",
             "Open the game when boost finishes",
-            "Keep SyncBoost running while I play (guard)"
+            "Keep SyncBoost running while I play (guard)",
+            "Pause background sync while I play"
         )
-        val keys = arrayOf(KEY_DND, KEY_NET, KEY_OPEN, BoostFlow.KEY_GUARD)
+        val keys = arrayOf(KEY_DND, KEY_NET, KEY_OPEN, BoostFlow.KEY_GUARD, KEY_SYNC)
         val checked = BooleanArray(keys.size) { prefs.getBoolean(keys[it], true) }
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle("Advanced")
@@ -773,7 +813,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshToolStates() {
         val on = DndController.hasAccess(this) && DndController.isOn(this)
         toolLagLabel.text = if (on) "Anti-Lag on" else "Anti-Lag"
-        toolLagLabel.setTextColor(if (on) Palette.GREEN else Palette.TEXT)
+        toolLagLabel.setTextColor(if (on) Palette.GREEN else Palette.DIM)
     }
 
     // ---- Boost & Play ----------------------------------------------------------------
@@ -809,7 +849,11 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SetupStatus.notifications(this)) {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5)
             }
-            GameGuardService.start(this, game.packageName, game.label)
+            GameGuardService.start(
+                this, game.packageName, game.label,
+                strict = boostMode == BoostMode.PERFORMANCE,
+                pauseSync = boostMode != BoostMode.BATTERY && prefs.getBoolean(KEY_SYNC, true)
+            )
         }
 
         setStatus("Boosting ${game.label}…", Palette.AMBER)
@@ -881,6 +925,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_MODE = "mode"
         const val KEY_DND = "opt_dnd"
         const val KEY_NET = "opt_net"
+        const val KEY_SYNC = "opt_sync"
         const val KEY_OPEN = "opt_open"
         const val KEY_SETUP_ASKED = "setup_asked"
         val STROKE_IDLE = 0x40FFFFFF
