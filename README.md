@@ -11,9 +11,13 @@ A small Android game booster. Open it, swipe to your game, tap **Boost & Play**.
    2. If the force-stop helper is on, force-stops your running user apps (never system apps, SyncBoost, your launcher, your keyboard or the game).
    3. Starts the game guard (below), mutes notifications if allowed, then opens the game.
 
-### Force-stop helper (optional, one-time setup)
+### Force-stop helper (optional, separate app)
 
-Android doesn't let a normal app force-stop other apps. The helper is an accessibility service that does what you would do by hand: it opens each running app's App info page in Settings and taps the system's Force stop button. It only runs when you press Boost & Play, it only touches Settings screens, and a full-screen notice with a Skip button shows while it works. Turn it on in **Settings > Setup and permissions**. On Android 13+ you may first need App info > three dots > *Allow restricted settings*. Giving it **Usage access** too limits it to apps used in the last 6 hours, which makes it much faster.
+Android doesn't let a normal app force-stop other apps, and Google Play Protect blocks any app that declares the accessibility service needed to do it ("App blocked to protect your device"). So that part is a second, optional APK, **SyncBoost Helper** (`helper-debug.apk`, in the same download). SyncBoost itself has no accessibility service and installs normally.
+
+The helper does what you would do by hand: it opens each running app's App info page in Settings and taps the system's Force stop button. It only runs when SyncBoost sends it a request (only SyncBoost can, through a signature permission), it only touches Settings screens, it refuses system apps, and a full-screen notice with a Skip button shows while it works.
+
+To use it: install `helper-debug.apk` (if Play Protect blocks it, turn off "Scan apps with Play Protect" in the Play Store while you install, then turn it back on), open SyncBoost Helper once, turn it on in Accessibility (on Android 13+ you may first need its App info > three dots > *Allow restricted settings*). Giving SyncBoost **Usage access** limits the force-stop to apps used in the last 6 hours, which makes it much faster. If you reinstall SyncBoost, reinstall the helper from the same download.
 
 ### Game guard (keeps SyncBoost alive while you play)
 
@@ -69,6 +73,8 @@ The intro logo uses a condensed system font. To use your own font, add a file na
 
 ## Project layout
 
+`helper/` is the separate Helper app (accessibility service, request receiver). `app/` is SyncBoost.
+
 ```
 app/src/main/java/com/syncboost/app/
   SplashActivity.kt        the 3 second intro
@@ -82,7 +88,7 @@ app/src/main/java/com/syncboost/app/
   BoostButton.kt           the Boost & Play button that fills as it works
   BoostMode.kt             Smart / Performance / Battery Saver
   BoostFlow.kt             which apps to stop, opening the game
-  ForceStopService.kt      the force-stop helper (accessibility service)
+  HelperLink.kt            talks to the optional Helper app
   GameGuardService.kt      background guard while you play
   SetupStatus.kt           which permissions are on
   ConfigActivity.kt        game files editor
@@ -107,7 +113,7 @@ app/src/main/java/com/syncboost/app/
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` | The game guard and its notification |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Ask Android not to close the guard |
 | `PACKAGE_USAGE_STATS` (you grant it in Settings) | Know which apps ran recently, so the force-stop helper is faster |
-| Accessibility service (you turn it on in Settings) | The force-stop helper |
+| Accessibility service, in the separate Helper app only (you turn it on in Settings) | The force-stop helper |
 | `ACCESS_NETWORK_STATE` | Show whether you are on Wi-Fi or mobile data |
 
 That is all. The app has no ads, no analytics, no accounts, and sends no personal data anywhere. The only network traffic is the ping test to Google (8.8.8.8) and Cloudflare (1.1.1.1). It can see which apps have a launcher icon, only to find your games and to know which apps to stop.

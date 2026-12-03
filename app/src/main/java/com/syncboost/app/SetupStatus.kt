@@ -1,7 +1,6 @@
 package com.syncboost.app
 
 import android.app.AppOpsManager
-import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
@@ -12,15 +11,13 @@ import androidx.core.app.NotificationManagerCompat
 /** Whether each permission SyncBoost can use has been allowed. Read-only checks. */
 object SetupStatus {
 
+    /** True when the optional helper app is installed and its accessibility service is on. */
     fun forceStopHelper(context: Context): Boolean {
+        if (!HelperLink.installed(context)) return false
         val enabled = Settings.Secure.getString(
             context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        val name = ComponentName(context, ForceStopService::class.java)
-        return enabled.split(':').any {
-            it.equals(name.flattenToString(), ignoreCase = true) ||
-                it.equals(name.flattenToShortString(), ignoreCase = true)
-        }
+        return enabled.split(':').any { it.startsWith(HelperLink.PACKAGE + "/") }
     }
 
     fun usageAccess(context: Context): Boolean {

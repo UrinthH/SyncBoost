@@ -532,7 +532,11 @@ class MainActivity : AppCompatActivity() {
     /** One list for every permission SyncBoost can use, with its state. Tap a row to change it. */
     private fun showSetup() {
         val rows = listOf(
-            "Force-stop helper: ${mark(SetupStatus.forceStopHelper(this))}",
+            "Force-stop helper: " + when {
+                !HelperLink.installed(this) -> "Not installed"
+                SetupStatus.forceStopHelper(this) -> "On"
+                else -> "Installed, turned off"
+            },
             "Usage access: ${mark(SetupStatus.usageAccess(this))}",
             "Keep running in background: ${mark(SetupStatus.batteryUnrestricted(this))}",
             "Notifications: ${mark(SetupStatus.notifications(this))}",
@@ -554,25 +558,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun explainHelper() {
+        if (!HelperLink.installed(this)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Force-stop helper")
+                .setMessage(
+                    "Android doesn't let an app force-stop other apps, and Google Play Protect " +
+                        "blocks any app that asks to do it by itself. So it lives in a small " +
+                        "separate app, SyncBoost Helper, and SyncBoost works fine without it.\n\n" +
+                        "To add it, install helper-debug.apk from the same download as this app. " +
+                        "Play Protect may block it. If it does, turn off \"Scan apps with Play " +
+                        "Protect\" in the Play Store (profile picture, Play Protect, the gear), " +
+                        "install it, then turn Play Protect back on."
+                )
+                .setPositiveButton("Got it", null)
+                .show()
+            return
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle("Force-stop helper")
             .setMessage(
-                "Android doesn't let an app force-stop other apps. This helper does what you " +
-                    "would do by hand: when you press Boost & Play, it opens each running app's " +
-                    "App info page and taps Force stop, then opens your game. It only touches " +
-                    "Settings screens and does nothing else.\n\n" +
-                    "In the next screen, find SyncBoost under Installed apps or Downloaded apps " +
-                    "and turn it on.\n\n" +
-                    "If Android says the setting is restricted: open this app's App info, tap " +
-                    "the three dots at the top right, choose \"Allow restricted settings\", then try again."
+                "When you press Boost & Play, the helper opens each running app's App info page " +
+                    "and taps the system's Force stop button, then opens your game. It only " +
+                    "touches Settings screens and does nothing else.\n\n" +
+                    "Turn on \"SyncBoost Helper\" in Accessibility. If Android says the setting " +
+                    "is restricted, open the helper's App info, tap the three dots at the top " +
+                    "right, choose \"Allow restricted settings\", then try again."
             )
-            .setPositiveButton("Open settings") { _, _ ->
+            .setPositiveButton("Open Accessibility") { _, _ ->
                 openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             }
-            .setNeutralButton("App info") { _, _ ->
+            .setNeutralButton("Helper App info") { _, _ ->
                 openSettings(
                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.fromParts("package", packageName, null)
+                    android.net.Uri.fromParts("package", HelperLink.PACKAGE, null)
                 )
             }
             .setNegativeButton("Cancel", null)
@@ -634,7 +652,7 @@ class MainActivity : AppCompatActivity() {
                 "Finds your games automatically and frees memory before you play.\n\n" +
                     "Always on: Internet and network state (ping test), stopping background " +
                     "apps, and a notification while the game guard runs.\n\n" +
-                    "Only if you turn them on in Settings: the force-stop helper, usage access " +
+                    "Only if you turn them on in Settings: usage access " +
                     "(to know which apps ran recently), unrestricted battery, and muting " +
                     "notifications.\n\n" +
                     "No account, no ads, no tracking, nothing is uploaded."
@@ -747,8 +765,8 @@ class MainActivity : AppCompatActivity() {
                 .setTitle("Force-stop running apps?")
                 .setMessage(
                     "Boost & Play can force-stop the apps you have open before it starts your " +
-                        "game. That needs a one-time setup. Without it, SyncBoost still clears " +
-                        "background apps, just less thoroughly."
+                        "game. That needs the optional SyncBoost Helper app. Without it, SyncBoost " +
+                        "still clears background apps, just less thoroughly."
                 )
                 .setPositiveButton("Set up") { _, _ -> showSetup() }
                 .setNegativeButton("Skip") { _, _ -> play() }
@@ -760,8 +778,7 @@ class MainActivity : AppCompatActivity() {
         val boostMode = mode
         val checkNet = prefs.getBoolean(KEY_NET, true)
         val openGame = prefs.getBoolean(KEY_OPEN, true)
-        val useHelper = boostMode != BoostMode.BATTERY && SetupStatus.forceStopHelper(this) &&
-            ForceStopService.instance != null
+        val useHelper = boostMode != BoostMode.BATTERY && SetupStatus.forceStopHelper(this)
 
         // Keeps SyncBoost alive in the background while the game runs, and watches for stutter.
         if (prefs.getBoolean(BoostFlow.KEY_GUARD, true)) {
@@ -807,21 +824,12 @@ class MainActivity : AppCompatActivity() {
         // If the user left the app while it was boosting, don't pop the game open later.
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
 
-        val helper = ForceStopService.instance
-        if (toStop.isNotEmpty() && helper != null) {
+        if (toStop.isNotEmpty() && SetupStatus.forceStopHelper(this)) {
             setStatus("Stopping ${toStop.size} apps…", Palette.AMBER)
-            val app = applicationContext
-            val started = helper.run(toStop, game.label) {
-                if (openGame) {
-                    BoostFlow.launchGame(app, game.packageName, boostMode)
-                } else {
-                    app.startActivity(
-                        Intent(app, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                    )
-                }
-            }
-            if (started) return
+            // The helper force-stops the apps, then opens the game (or brings SyncBoost back).
+            BoostFlow.prepareLaunch(applicationContext, game.packageName, boostMode)
+            HelperLink.run(applicationContext, toStop, game.packageName, game.label, openGame)
+            return
         }
         if (openGame) launch(game, boostMode)
     }

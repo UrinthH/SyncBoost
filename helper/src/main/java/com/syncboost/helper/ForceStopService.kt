@@ -1,4 +1,4 @@
-package com.syncboost.app
+package com.syncboost.helper
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent

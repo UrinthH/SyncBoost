@@ -19,13 +19,18 @@ object BoostFlow {
     private const val MAX_APPS = 40
     private const val RECENT_MS = 6L * 60L * 60L * 1000L
 
-    /** Mutes notifications if allowed, remembers the game, and opens it. */
-    fun launchGame(context: Context, packageName: String, mode: BoostMode): Boolean {
+    /** Mutes notifications if allowed and remembers the game. Call before the game opens. */
+    fun prepareLaunch(context: Context, packageName: String, mode: BoostMode) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (mode.silences && prefs.getBoolean(KEY_DND, true) && DndController.hasAccess(context)) {
             DndController.set(context, true, mode.dndFilter)
         }
         prefs.edit().putString(KEY_LAST, packageName).apply()
+    }
+
+    /** Prepares and opens the game. */
+    fun launchGame(context: Context, packageName: String, mode: BoostMode): Boolean {
+        prepareLaunch(context, packageName, mode)
         return GameLauncher.launch(context, packageName)
     }
 
