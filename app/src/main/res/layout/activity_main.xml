@@ -20,63 +20,32 @@
         android:orientation="vertical"
         android:padding="8dp">
 
-        <!-- Header: logo and name, status, settings, minimize -->
+        <!-- Header -->
         <LinearLayout
             android:id="@+id/header"
             android:layout_width="match_parent"
-            android:layout_height="30dp"
+            android:layout_height="28dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <ImageView
                 android:id="@+id/ivLogo"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:background="@drawable/bg_logo"
                 android:clipToOutline="true"
                 android:importantForAccessibility="no"
                 android:scaleType="centerCrop"
                 android:src="@mipmap/ic_launcher" />
 
-            <LinearLayout
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="7dp"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-condensed"
-                        android:text="Sync"
-                        android:textColor="@color/text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-condensed"
-                        android:text="Boost"
-                        android:textColor="@color/accent"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="-2dp"
-                    android:letterSpacing="0.1"
-                    android:text="Game Booster"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="8sp" />
-            </LinearLayout>
+                android:fontFamily="sans-serif-medium"
+                android:text="SyncBoost"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
 
             <View
                 android:layout_width="0dp"
@@ -86,11 +55,9 @@
             <LinearLayout
                 android:id="@+id/statusPill"
                 android:layout_width="wrap_content"
-                android:layout_height="22dp"
-                android:background="@drawable/bg_pill"
+                android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="10dp">
+                android:orientation="horizontal">
 
                 <View
                     android:id="@+id/statusDot"
@@ -105,7 +72,7 @@
                     android:layout_marginStart="6dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="@color/text_primary"
+                    android:textColor="@color/text_secondary"
                     android:textSize="10sp" />
             </LinearLayout>
 
@@ -118,8 +85,8 @@
                 android:id="@+id/btnSettings"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
-                android:background="@drawable/bg_circle_btn"
-                android:contentDescription="About SyncBoost"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Settings"
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_settings"
@@ -129,85 +96,87 @@
                 android:id="@+id/btnMinimize"
                 android:layout_width="28dp"
                 android:layout_height="28dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_circle_btn"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Minimize"
                 android:padding="6dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_minimize"
                 android:tint="@color/text_secondary" />
-
         </LinearLayout>
 
-        <!-- Middle: gauges | games | boost mode -->
+        <!-- Body: status panel | games | boost mode -->
         <LinearLayout
             android:id="@+id/mainRow"
-            android:clipChildren="false"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="6dp"
             android:layout_marginBottom="6dp"
             android:layout_weight="1"
+            android:clipChildren="false"
             android:orientation="horizontal">
 
-            <!-- Left: four live gauges that grow to fill the panel, and the RAM wave -->
             <LinearLayout
                 android:id="@+id/leftPanel"
-                android:layout_width="120dp"
-                android:layout_height="match_parent"
+                android:layout_width="124dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
                 android:background="@drawable/bg_panel"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="10dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugeRam"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp" />
+
+                    <View
                         android:layout_width="0dp"
-                        android:layout_height="match_parent"
+                        android:layout_height="1dp"
                         android:layout_weight="1" />
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugeHeat"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1" />
+                        android:layout_width="44dp"
+                        android:layout_height="44dp" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_marginTop="2dp"
-                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
                     android:orientation="horizontal">
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugeBattery"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp" />
+
+                    <View
                         android:layout_width="0dp"
-                        android:layout_height="match_parent"
+                        android:layout_height="1dp"
                         android:layout_weight="1" />
 
                     <com.syncboost.app.RingGauge
                         android:id="@+id/gaugePing"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1" />
+                        android:layout_width="44dp"
+                        android:layout_height="44dp" />
                 </LinearLayout>
 
                 <com.syncboost.app.SparkView
                     android:id="@+id/spark"
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:layout_marginTop="4dp" />
+                    android:layout_height="20dp"
+                    android:layout_marginTop="8dp" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_marginTop="4dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -232,22 +201,21 @@
                         android:id="@+id/tvRamDetail"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:maxLines="1"
-                        android:textColor="@color/text_secondary"
                         android:textSize="9sp"
                         android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Center: game row, name, dots, boost row -->
+            <!-- Centre: games, name, dots, boost row -->
             <LinearLayout
                 android:id="@+id/centerColumn"
-                android:clipChildren="false"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginStart="8dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
+                android:clipChildren="false"
+                android:gravity="center_vertical"
                 android:orientation="vertical">
 
                 <FrameLayout
@@ -256,13 +224,6 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:clipChildren="false">
-
-                    <View
-                        android:id="@+id/selectionGlow"
-                        android:layout_width="260dp"
-                        android:layout_height="match_parent"
-                        android:layout_gravity="center"
-                        android:background="@drawable/glow_radial" />
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/recycler"
@@ -283,28 +244,27 @@
 
                     <ImageButton
                         android:id="@+id/btnPrev"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="start|center_vertical"
-                        android:background="@drawable/bg_circle_btn"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Previous game"
-                        android:padding="6dp"
+                        android:padding="5dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_chevron_left"
-                        android:tint="@color/text_primary" />
+                        android:tint="@color/text_secondary" />
 
                     <ImageButton
                         android:id="@+id/btnNext"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
+                        android:layout_width="26dp"
+                        android:layout_height="26dp"
                         android:layout_gravity="end|center_vertical"
-                        android:background="@drawable/bg_circle_btn"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="Next game"
-                        android:padding="6dp"
+                        android:padding="5dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_chevron_right"
-                        android:tint="@color/text_primary" />
-
+                        android:tint="@color/text_secondary" />
                 </FrameLayout>
 
                 <TextView
@@ -313,14 +273,12 @@
                     android:layout_height="wrap_content"
                     android:alpha="0"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-condensed"
+                    android:fontFamily="sans-serif-medium"
                     android:gravity="center"
-                    android:letterSpacing="0.06"
                     android:maxLines="1"
                     android:minHeight="18dp"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textSize="13sp" />
 
                 <com.syncboost.app.PageDots
                     android:id="@+id/dots"
@@ -328,9 +286,10 @@
                     android:layout_height="8dp" />
 
                 <LinearLayout
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="6dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -338,61 +297,60 @@
                         android:id="@+id/btnAdvanced"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="28dp"
+                        android:layout_height="26dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:paddingHorizontal="9dp"
-                        android:text="Advanced"
-                        android:textColor="@color/text_primary"
+                        android:text="Options"
+                        android:textColor="@color/text_secondary"
                         android:textSize="10sp"
-                        app:backgroundTint="#661A2A4A"
-                        app:cornerRadius="14dp"
+                        app:cornerRadius="8dp"
                         app:icon="@drawable/ic_chevron_down"
                         app:iconGravity="textEnd"
                         app:iconSize="12dp"
                         app:iconTint="@color/text_secondary"
-                        app:strokeColor="#40FFFFFF" />
+                        app:strokeColor="#33FFFFFF" />
 
                     <com.syncboost.app.BoostButton
                         android:id="@+id/btnPlay"
-                        android:layout_width="0dp"
-                        android:layout_height="50dp"
-                        android:layout_marginHorizontal="4dp"
-                        android:layout_weight="1" />
+                        android:layout_width="168dp"
+                        android:layout_height="34dp"
+                        android:layout_marginHorizontal="6dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPing"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="28dp"
+                        android:layout_height="26dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:paddingHorizontal="9dp"
                         android:text="Ping"
-                        android:textColor="@color/text_primary"
+                        android:textColor="@color/text_secondary"
                         android:textSize="10sp"
-                        app:backgroundTint="#661A2A4A"
-                        app:cornerRadius="14dp"
+                        app:cornerRadius="8dp"
                         app:icon="@drawable/ic_bars"
                         app:iconGravity="textStart"
                         app:iconSize="12dp"
                         app:iconTint="@color/text_secondary"
-                        app:strokeColor="#40FFFFFF" />
+                        app:strokeColor="#33FFFFFF" />
+
                 </LinearLayout>
             </LinearLayout>
 
             <!-- Right: boost mode -->
             <LinearLayout
                 android:id="@+id/rightPanel"
-                android:layout_width="150dp"
-                android:layout_height="match_parent"
+                android:layout_width="148dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
                 android:background="@drawable/bg_panel"
                 android:orientation="vertical"
-                android:padding="8dp">
+                android:padding="10dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -400,52 +358,42 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <ImageView
-                        android:layout_width="14dp"
-                        android:layout_height="14dp"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_bolt"
-                        android:tint="@color/accent" />
-
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
                         android:layout_weight="1"
-                        android:fontFamily="sans-serif-condensed"
-                        android:text="Boost Mode"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Boost mode"
                         android:textColor="@color/text_primary"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:textSize="11sp" />
 
                     <TextView
                         android:id="@+id/btnModeHelp"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:background="@drawable/bg_help"
                         android:contentDescription="What do the modes do?"
                         android:gravity="center"
                         android:text="?"
                         android:textColor="@color/text_secondary"
-                        android:textSize="10sp" />
+                        android:textSize="9sp" />
                 </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/modeSmart"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
+                    android:layout_height="30dp"
                     android:layout_marginTop="6dp"
-                    android:layout_weight="1"
                     android:background="@drawable/bg_mode_selected"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="9dp">
+                    android:paddingHorizontal="8dp">
 
                     <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_rocket" />
 
@@ -458,9 +406,9 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
                             android:text="Smart"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:textSize="11sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -474,19 +422,18 @@
                 <LinearLayout
                     android:id="@+id/modePerformance"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
+                    android:layout_height="30dp"
                     android:layout_marginTop="4dp"
-                    android:layout_weight="1"
                     android:background="@drawable/bg_mode_idle"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="9dp">
+                    android:paddingHorizontal="8dp">
 
                     <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_gamepad" />
 
@@ -499,9 +446,9 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
                             android:text="Performance"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:textSize="11sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -515,19 +462,18 @@
                 <LinearLayout
                     android:id="@+id/modeBattery"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
+                    android:layout_height="30dp"
                     android:layout_marginTop="4dp"
-                    android:layout_weight="1"
                     android:background="@drawable/bg_mode_idle"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="9dp">
+                    android:paddingHorizontal="8dp">
 
                     <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_leaf" />
 
@@ -540,9 +486,9 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
                             android:text="Battery Saver"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:textSize="11sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -557,7 +503,7 @@
                     android:id="@+id/tvModeInfo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
+                    android:layout_marginTop="6dp"
                     android:gravity="center"
                     android:maxLines="2"
                     android:textColor="@color/text_secondary"
@@ -569,9 +515,8 @@
         <LinearLayout
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="36dp"
             android:background="@drawable/bg_panel"
-            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -586,55 +531,20 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_trash"
-                    android:tint="@color/accent" />
+                    android:tint="@color/text_secondary" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:text="Clear RAM"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9sp" />
             </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="20dp"
-                android:background="#22FFFFFF" />
-
-            <LinearLayout
-                android:id="@+id/toolCool"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackground"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_thermo"
-                    android:tint="@color/accent" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Cool Down"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp" />
-            </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="20dp"
-                android:background="#22FFFFFF" />
 
             <LinearLayout
                 android:id="@+id/toolNet"
@@ -648,24 +558,20 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_network"
-                    android:tint="@color/accent" />
+                    android:tint="@color/text_secondary" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:text="Network"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9sp" />
             </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="20dp"
-                android:background="#22FFFFFF" />
 
             <LinearLayout
                 android:id="@+id/toolLag"
@@ -679,24 +585,20 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_shield"
-                    android:tint="@color/accent" />
+                    android:tint="@color/text_secondary" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:text="Anti-Lag"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9sp" />
             </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="20dp"
-                android:background="#22FFFFFF" />
 
             <LinearLayout
                 android:id="@+id/toolStorage"
@@ -710,19 +612,48 @@
                 android:orientation="vertical">
 
                 <ImageView
-                    android:layout_width="19dp"
-                    android:layout_height="19dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_storage"
-                    android:tint="@color/accent" />
+                    android:tint="@color/text_secondary" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
                     android:text="Storage"
-                    android:textColor="@color/text_primary"
-                    android:textSize="10sp" />
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9sp" />
             </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/toolConfig"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_tune"
+                    android:tint="@color/text_secondary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="Game files"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

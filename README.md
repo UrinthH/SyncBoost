@@ -4,24 +4,24 @@ A small Android game booster. Open it, swipe to your game, tap **Boost & Play**.
 
 ## How it works
 
-1. **Intro**: a 3 second landscape intro on a plain dark screen: your app icon pops in with a glow ring, then the SyncBoost name animates in with a light sweep and a loading line.
-2. **Home screen**: a compact landscape cockpit over a slowly flying blue 3D tunnel with light beams in the corners.
-   - **Left**: four live ring gauges (RAM, temperature, battery, ping), a RAM wave, and a "Device optimized" status.
-   - **Middle**: your games in a swipe row. The selected one is larger, glows and gets a check badge. Arrows and page dots work too. Under it is the big **Boost & Play** button, with **Advanced** and **Ping** next to it.
-   - **Right**: **Boost Mode**: Smart, Performance or Battery Saver.
-   - **Bottom**: tools: Clear RAM, Cool Down, Network, Anti-Lag, Storage.
-3. **Games are found automatically.** Nothing to add by hand. An app counts as a game when Android marks it as one, or when it is on the built-in list of popular games (PUBG Mobile and its regional versions, Call of Duty: Mobile, Minecraft, Free Fire, Mobile Legends, Genshin Impact, Roblox and more). Install a new game and it shows up next time you open the app.
-4. **Boost & Play**: the button fills up as it works. It stops background apps (never the game you picked, so the RAM ring drops), tests your ping, mutes notifications (if allowed), then opens the game. The tunnel speeds up and sends out a shockwave while it boosts.
+1. **Intro**: a 3 second landscape intro on a plain dark screen, then the home screen over a slowly flying 3D tunnel.
+2. **Home screen** (compact): live gauges (RAM, temperature, battery, ping) and a RAM wave on the left, your auto-detected games in the middle (swipe, arrows or tap), Boost mode on the right, and small tools along the bottom: Clear RAM, Network, Anti-Lag, Storage, Game files.
+3. **Boost & Play**:
+   1. Clears background apps and checks your ping.
+   2. If the force-stop helper is on, force-stops your running user apps (never system apps, SyncBoost, your launcher, your keyboard or the game).
+   3. Starts the game guard (below), mutes notifications if allowed, then opens the game.
 
-### Boost modes
+### Force-stop helper (optional, one-time setup)
 
-| Mode | What it does |
-| --- | --- |
-| Smart | Stops background apps once, then opens the game. Mutes notifications except priority ones. |
-| Performance | Stops background apps twice (catches apps that restart) and mutes everything except alarms. |
-| Battery Saver | One gentle clear, and leaves your notifications alone. |
+Android doesn't let a normal app force-stop other apps. The helper is an accessibility service that does what you would do by hand: it opens each running app's App info page in Settings and taps the system's Force stop button. It only runs when you press Boost & Play, it only touches Settings screens, and a full-screen notice with a Skip button shows while it works. Turn it on in **Settings > Setup and permissions**. On Android 13+ you may first need App info > three dots > *Allow restricted settings*. Giving it **Usage access** too limits it to apps used in the last 6 hours, which makes it much faster.
 
-**Advanced** lets you turn off muting, the network check, or opening the game after the boost.
+### Game guard (keeps SyncBoost alive while you play)
+
+Boost & Play starts a foreground service with a notification. Android doesn't close it when you leave the app. Every few seconds it checks free memory, heat and your connection. If memory runs low it clears background apps again. It can't read the game's FPS (Android doesn't allow that) and it can't cool the hardware, so heat and network problems are shown in the notification, not fixed. For phones that still kill it, allow **Keep running in background** in Setup. It stops itself after 3 hours, or with the Stop button.
+
+### Game files (PUBG Mobile / PUBG Flash)
+
+The **Game files** tool opens the selected game's settings files (UserCustom.ini, Active.sav and other .ini/.sav files under `Saved`). You connect the game's folder once with the system folder picker (Android > data > the game's package). You can edit text files, do same-length find & replace in binary files (text or hex), back up everything, and restore. Every write is backed up first. This works on Android 10 to 12; Android 13 and newer block apps from opening other apps' data folders. SyncBoost does not ship any "120 FPS" values: whether a value works depends on the game and your phone, and the game may reset it. Editing game files can get an account restricted. It does not touch .pak files.
 
 ## What it can't do
 
@@ -81,6 +81,12 @@ app/src/main/java/com/syncboost/app/
   PageDots.kt              dots under the game row
   BoostButton.kt           the Boost & Play button that fills as it works
   BoostMode.kt             Smart / Performance / Battery Saver
+  BoostFlow.kt             which apps to stop, opening the game
+  ForceStopService.kt      the force-stop helper (accessibility service)
+  GameGuardService.kt      background guard while you play
+  SetupStatus.kt           which permissions are on
+  ConfigActivity.kt        game files editor
+  GameFiles.kt             reading, writing and backing up game files
   ToolReports.kt           text and readings for the bottom tools
   Palette.kt               colours used by the drawn views
   BoostBackgroundView.kt   3D tunnel background
@@ -98,6 +104,10 @@ app/src/main/java/com/syncboost/app/
 | --- | --- |
 | `KILL_BACKGROUND_PROCESSES` | Ask Android to stop background apps |
 | `INTERNET` | Ping test |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` | The game guard and its notification |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Ask Android not to close the guard |
+| `PACKAGE_USAGE_STATS` (you grant it in Settings) | Know which apps ran recently, so the force-stop helper is faster |
+| Accessibility service (you turn it on in Settings) | The force-stop helper |
 | `ACCESS_NETWORK_STATE` | Show whether you are on Wi-Fi or mobile data |
 
 That is all. The app has no ads, no analytics, no accounts, and sends no personal data anywhere. The only network traffic is the ping test to Google (8.8.8.8) and Cloudflare (1.1.1.1). It can see which apps have a launcher icon, only to find your games and to know which apps to stop.

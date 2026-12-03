@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">SyncBoost</string>
+    <string name="a11y_description">SyncBoost force-stop helper. Only while you press Boost &amp; Play, it opens the Settings page of each running app and taps the system\'s own Force stop button. It does nothing else and reads nothing from other apps.</string>
 </resources>

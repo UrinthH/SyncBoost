@@ -1,22 +1,22 @@
 package com.syncboost.app
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var centerColumn: View
     private lateinit var rightPanel: View
     private lateinit var toolbar: View
-    private lateinit var selectionGlow: View
+    private lateinit var carouselFrame: View
     private lateinit var recycler: RecyclerView
     private lateinit var gaugeRam: RingGauge
     private lateinit var gaugeHeat: RingGauge
@@ -77,7 +77,6 @@ class MainActivity : AppCompatActivity() {
         LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
     }
     private val snapHelper = LinearSnapHelper()
-    private var glowPulse: ObjectAnimator? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -105,7 +104,7 @@ class MainActivity : AppCompatActivity() {
         centerColumn = findViewById(R.id.centerColumn)
         rightPanel = findViewById(R.id.rightPanel)
         toolbar = findViewById(R.id.toolbar)
-        selectionGlow = findViewById(R.id.selectionGlow)
+        carouselFrame = findViewById(R.id.carouselFrame)
         recycler = findViewById(R.id.recycler)
         gaugeRam = findViewById(R.id.gaugeRam)
         gaugeHeat = findViewById(R.id.gaugeHeat)
@@ -145,14 +144,14 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnPrev).setOnClickListener { step(-1) }
         findViewById<View>(R.id.btnNext).setOnClickListener { step(1) }
         findViewById<View>(R.id.btnMinimize).setOnClickListener { moveTaskToBack(true) }
-        findViewById<View>(R.id.btnSettings).setOnClickListener { showAbout() }
+        findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
         findViewById<View>(R.id.btnModeHelp).setOnClickListener { showModeHelp() }
 
         findViewById<View>(R.id.toolClear).setOnClickListener { toolClearRam() }
-        findViewById<View>(R.id.toolCool).setOnClickListener { toolCoolDown() }
         findViewById<View>(R.id.toolNet).setOnClickListener { toolNetwork() }
         findViewById<View>(R.id.toolLag).setOnClickListener { toolAntiLag() }
         findViewById<View>(R.id.toolStorage).setOnClickListener { toolStorage() }
+        findViewById<View>(R.id.toolConfig).setOnClickListener { toolConfig() }
 
         gaugePing.show(0f, "--", "PING", Palette.GREY)
         setStatus("Ready to boost", Palette.BLUE)
@@ -164,7 +163,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         background.startCruise()
-        startGlowPulse()
         root.removeCallbacks(ticker)
         ticker.run()
         refreshToolStates()
@@ -175,7 +173,6 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         // Stop drawing while the screen isn't visible (for example, while the game is open).
         background.stopCruise()
-        glowPulse?.cancel()
         root.removeCallbacks(ticker)
         super.onPause()
     }
@@ -207,16 +204,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Side panels take about a fifth of the screen each, so big screens get bigger gauges and buttons. */
+    /** The UI stays compact on big screens: the game row never grows past a fixed height. */
     private fun sizePanels() {
-        val d = resources.displayMetrics
-        val widthDp = max(d.widthPixels, d.heightPixels) / d.density
-        val left = (widthDp * 0.22f).coerceIn(120f, 210f)
-        val right = (widthDp * 0.22f).coerceIn(150f, 220f)
-        leftPanel.layoutParams = leftPanel.layoutParams.apply { width = (left * d.density).toInt() }
-        rightPanel.layoutParams = rightPanel.layoutParams.apply { width = (right * d.density).toInt() }
-        // Only show the RAM figures when the panel is wide enough for them.
-        tvRamDetail.visibility = if (left >= 165f) View.VISIBLE else View.GONE
+        val cap = (150 * resources.displayMetrics.density).toInt()
+        carouselFrame.doOnLayout {
+            if (it.height > cap) {
+                val lp = it.layoutParams as android.widget.LinearLayout.LayoutParams
+                lp.height = cap
+                lp.weight = 0f
+                it.layoutParams = lp
+            }
+        }
     }
 
     private fun setUpCarousel() {
@@ -264,18 +262,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** A slow breathing glow behind the selected game. */
-    private fun startGlowPulse() {
-        glowPulse?.cancel()
-        glowPulse = ObjectAnimator.ofFloat(selectionGlow, View.ALPHA, 0.45f, 1f).apply {
-            duration = 1700
-            repeatMode = ValueAnimator.REVERSE
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = AccelerateDecelerateInterpolator()
-            start()
-        }
-    }
-
     // ---- Games -----------------------------------------------------------------------
 
     private fun loadGames() {
@@ -293,7 +279,6 @@ class MainActivity : AppCompatActivity() {
         games = found
         val empty = found.isEmpty()
         tvEmpty.visibility = if (empty) View.VISIBLE else View.GONE
-        selectionGlow.visibility = if (empty) View.INVISIBLE else View.VISIBLE
         recycler.visibility = if (empty) View.INVISIBLE else View.VISIBLE
         btnPlay.isEnabled = !empty
         tvGameName.text = ""
@@ -304,7 +289,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         recycler.doOnLayout {
-            val itemSize = (it.height * 0.62f).toInt().coerceAtLeast(1)
+            val maxItem = (84 * resources.displayMetrics.density).toInt()
+            val itemSize = (it.height * 0.62f).toInt().coerceIn(1, maxItem)
             val gap = (itemSize * 0.16f).toInt()
             // Padding on both sides lets the first and last game slide into the middle.
             val pad = ((it.width - itemSize) / 2 - gap).coerceAtLeast(0)
@@ -332,7 +318,7 @@ class MainActivity : AppCompatActivity() {
         if (games.isNotEmpty() && to != selected) recycler.smoothScrollToPosition(to)
     }
 
-    /** The game in the middle is bigger, brighter, outlined in blue and carries a check badge. */
+    /** The game in the middle is bigger, brighter, outlined in blue and is outlined in blue. */
     private fun updateCarouselLook() {
         val center = recycler.width / 2f
         for (i in 0 until recycler.childCount) {
@@ -340,14 +326,13 @@ class MainActivity : AppCompatActivity() {
             val childCenter = (child.left + child.right) / 2f
             val distance = abs(childCenter - center) / (child.width * 1.4f)
             val t = (1f - distance).coerceIn(0f, 1f)
-            val scale = 0.76f + 0.54f * t
+            val scale = 0.78f + 0.44f * t
             child.scaleX = scale
             child.scaleY = scale
             child.alpha = 0.42f + 0.58f * t
             (child as? MaterialCardView)?.setStrokeColor(
                 ColorUtils.blendARGB(STROKE_IDLE, Palette.BLUE, t * t)
             )
-            child.findViewById<View>(R.id.badge)?.alpha = t * t * t
         }
     }
 
@@ -489,10 +474,11 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("Boost modes")
             .setMessage(
-                "Smart: stops background apps, then opens your game. Best for most phones.\n\n" +
-                    "Performance: stops them twice (catches apps that restart) and mutes " +
+                "Smart: clears background apps and, with the force-stop helper on, force-stops " +
+                    "your running apps, then opens your game.\n\n" +
+                    "Performance: does it twice (catches apps that restart) and mutes " +
                     "everything except alarms. A second slower.\n\n" +
-                    "Battery Saver: one gentle clear, and leaves your notifications alone.\n\n" +
+                    "Battery Saver: one gentle clear, no force-stop, notifications left alone.\n\n" +
                     "SyncBoost frees memory so the game has more room. It can't raise FPS " +
                     "or cool the hardware, and no app can promise that."
             )
@@ -506,9 +492,10 @@ class MainActivity : AppCompatActivity() {
         val labels = arrayOf(
             "Mute notifications while playing",
             "Check network before launch",
-            "Open the game when boost finishes"
+            "Open the game when boost finishes",
+            "Keep SyncBoost running while I play (guard)"
         )
-        val keys = arrayOf(KEY_DND, KEY_NET, KEY_OPEN)
+        val keys = arrayOf(KEY_DND, KEY_NET, KEY_OPEN, BoostFlow.KEY_GUARD)
         val checked = BooleanArray(keys.size) { prefs.getBoolean(keys[it], true) }
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle("Advanced")
@@ -516,10 +503,122 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putBoolean(keys[which], isChecked).apply()
             }
             .setPositiveButton("Done", null)
-        if (!DndController.hasAccess(this)) {
-            builder.setNeutralButton("Allow muting") { _, _ -> DndController.openAccessSettings(this) }
-        }
+        builder.setNeutralButton("Setup") { _, _ -> showSetup() }
         builder.show()
+    }
+
+    private fun showSettings() {
+        val items = mutableListOf("Setup and permissions", "Options", "About")
+        if (GameGuardService.active) items.add(0, "Stop the game guard")
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Settings")
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "Stop the game guard" -> {
+                        GameGuardService.stop(this)
+                        setStatus("Guard stopped", Palette.BLUE)
+                    }
+                    "Setup and permissions" -> showSetup()
+                    "Options" -> showAdvanced()
+                    else -> showAbout()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun mark(on: Boolean) = if (on) "On" else "Off"
+
+    /** One list for every permission SyncBoost can use, with its state. Tap a row to change it. */
+    private fun showSetup() {
+        val rows = listOf(
+            "Force-stop helper: ${mark(SetupStatus.forceStopHelper(this))}",
+            "Usage access: ${mark(SetupStatus.usageAccess(this))}",
+            "Keep running in background: ${mark(SetupStatus.batteryUnrestricted(this))}",
+            "Notifications: ${mark(SetupStatus.notifications(this))}",
+            "Mute notifications while playing: ${mark(DndController.hasAccess(this))}"
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Setup and permissions")
+            .setItems(rows.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> explainHelper()
+                    1 -> openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                    2 -> askBatteryExemption()
+                    3 -> askNotifications()
+                    else -> DndController.openAccessSettings(this)
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun explainHelper() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Force-stop helper")
+            .setMessage(
+                "Android doesn't let an app force-stop other apps. This helper does what you " +
+                    "would do by hand: when you press Boost & Play, it opens each running app's " +
+                    "App info page and taps Force stop, then opens your game. It only touches " +
+                    "Settings screens and does nothing else.\n\n" +
+                    "In the next screen, find SyncBoost under Installed apps or Downloaded apps " +
+                    "and turn it on.\n\n" +
+                    "If Android says the setting is restricted: open this app's App info, tap " +
+                    "the three dots at the top right, choose \"Allow restricted settings\", then try again."
+            )
+            .setPositiveButton("Open settings") { _, _ ->
+                openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            }
+            .setNeutralButton("App info") { _, _ ->
+                openSettings(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", packageName, null)
+                )
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun openSettings(action: String, data: android.net.Uri? = null) {
+        try {
+            val intent = Intent(action)
+            if (data != null) intent.data = data
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "This screen isn't available on your phone.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun askBatteryExemption() {
+        if (SetupStatus.batteryUnrestricted(this)) {
+            Toast.makeText(this, "Already allowed.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.fromParts("package", packageName, null)
+                )
+            )
+        } catch (e: ActivityNotFoundException) {
+            openSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+        }
+    }
+
+    private fun askNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SetupStatus.notifications(this)) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5)
+        } else {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                )
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this, "This screen isn't available on your phone.", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showAbout() {
@@ -533,9 +632,11 @@ class MainActivity : AppCompatActivity() {
             .setTitle("SyncBoost $version")
             .setMessage(
                 "Finds your games automatically and frees memory before you play.\n\n" +
-                    "Permissions it asks for: Internet and network state (for the ping " +
-                    "test) and stopping background apps. Muting notifications only works " +
-                    "if you allow it in Settings.\n\n" +
+                    "Always on: Internet and network state (ping test), stopping background " +
+                    "apps, and a notification while the game guard runs.\n\n" +
+                    "Only if you turn them on in Settings: the force-stop helper, usage access " +
+                    "(to know which apps ran recently), unrestricted battery, and muting " +
+                    "notifications.\n\n" +
                     "No account, no ads, no tracking, nothing is uploaded."
             )
             .setPositiveButton("Close", null)
@@ -570,26 +671,6 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun toolCoolDown() {
-        runTask(
-            "Easing the load…",
-            { BoostEngine.boost(applicationContext, null, BoostMode.SMART) },
-            { r ->
-                val battery = DeviceStatus.battery(this)
-                MaterialAlertDialogBuilder(this)
-                    .setTitle("Cool down")
-                    .setMessage(
-                        ToolReports.coolText(
-                            battery.tempC, DeviceStatus.isThrottling(this), r.freedMb
-                        )
-                    )
-                    .setPositiveButton("Got it", null)
-                    .show()
-                String.format(Locale.US, "Battery %.0f°C", battery.tempC)
-            }
-        )
-    }
-
     private fun toolNetwork() {
         runTask(
             "Testing network…",
@@ -616,6 +697,19 @@ class MainActivity : AppCompatActivity() {
         }
         DndController.set(this, !DndController.isOn(this), mode.dndFilter)
         refreshToolStates()
+    }
+
+    private fun toolConfig() {
+        val game = games.getOrNull(selected)
+        if (game == null) {
+            Toast.makeText(this, "Pick a game first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        startActivity(
+            Intent(this, ConfigActivity::class.java)
+                .putExtra(ConfigActivity.EXTRA_PKG, game.packageName)
+                .putExtra(ConfigActivity.EXTRA_LABEL, game.label)
+        )
     }
 
     private fun toolStorage() {
@@ -645,12 +739,40 @@ class MainActivity : AppCompatActivity() {
     private fun play() {
         if (busy) return
         val game = games.getOrNull(selected) ?: return
+
+        // First time: offer the one-time setup that lets Boost & Play force-stop running apps.
+        if (!SetupStatus.forceStopHelper(this) && !prefs.getBoolean(KEY_SETUP_ASKED, false)) {
+            prefs.edit().putBoolean(KEY_SETUP_ASKED, true).apply()
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Force-stop running apps?")
+                .setMessage(
+                    "Boost & Play can force-stop the apps you have open before it starts your " +
+                        "game. That needs a one-time setup. Without it, SyncBoost still clears " +
+                        "background apps, just less thoroughly."
+                )
+                .setPositiveButton("Set up") { _, _ -> showSetup() }
+                .setNegativeButton("Skip") { _, _ -> play() }
+                .show()
+            return
+        }
+
         busy = true
         val boostMode = mode
         val checkNet = prefs.getBoolean(KEY_NET, true)
+        val openGame = prefs.getBoolean(KEY_OPEN, true)
+        val useHelper = boostMode != BoostMode.BATTERY && SetupStatus.forceStopHelper(this) &&
+            ForceStopService.instance != null
+
+        // Keeps SyncBoost alive in the background while the game runs, and watches for stutter.
+        if (prefs.getBoolean(BoostFlow.KEY_GUARD, true)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SetupStatus.notifications(this)) {
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 5)
+            }
+            GameGuardService.start(this, game.packageName, game.label)
+        }
 
         setStatus("Boosting ${game.label}…", Palette.AMBER)
-        btnPlay.showProgress("CLEARING RAM", 0.55f, 1400)
+        btnPlay.showProgress("Clearing RAM", 0.5f, 1400)
         background.setBoosting(true)
         background.pulse()
         btnPlay.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -660,31 +782,48 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (gone()) return@runOnUiThread
                 refreshGauges() // the RAM ring drops here
-                if (checkNet) btnPlay.showProgress("CHECKING NETWORK", 0.9f, 900)
-                else btnPlay.showProgress("FINISHING", 0.9f, 400)
+                if (checkNet) btnPlay.showProgress("Checking network", 0.8f, 900)
+                else btnPlay.showProgress("Finishing", 0.8f, 400)
             }
 
             val ping = if (checkNet) PingChecker.measure() else null
+            val toStop = if (useHelper) BoostFlow.candidates(applicationContext, game.packageName) else emptyList()
             runOnUiThread {
                 if (gone()) return@runOnUiThread
                 if (checkNet) showPing(ping)
                 setStatus(buildSummary(result, ping, checkNet), Palette.GREEN)
-                btnPlay.showProgress("READY", 1f, 280)
+                btnPlay.showProgress("Ready", 1f, 280)
                 background.pulse()
-                root.postDelayed({ finishPlay(game, boostMode) }, 520)
+                root.postDelayed({ finishPlay(game, boostMode, toStop, openGame) }, 520)
             }
         }
     }
 
-    private fun finishPlay(game: GameApp, boostMode: BoostMode) {
+    private fun finishPlay(game: GameApp, boostMode: BoostMode, toStop: List<String>, openGame: Boolean) {
         busy = false
         background.setBoosting(false)
         btnPlay.showIdle()
         if (gone()) return
-        if (!prefs.getBoolean(KEY_OPEN, true)) return
         // If the user left the app while it was boosting, don't pop the game open later.
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        launch(game, boostMode)
+
+        val helper = ForceStopService.instance
+        if (toStop.isNotEmpty() && helper != null) {
+            setStatus("Stopping ${toStop.size} apps…", Palette.AMBER)
+            val app = applicationContext
+            val started = helper.run(toStop, game.label) {
+                if (openGame) {
+                    BoostFlow.launchGame(app, game.packageName, boostMode)
+                } else {
+                    app.startActivity(
+                        Intent(app, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    )
+                }
+            }
+            if (started) return
+        }
+        if (openGame) launch(game, boostMode)
     }
 
     private fun buildSummary(result: BoostEngine.Result, ping: Int?, checkedNet: Boolean): String {
@@ -698,15 +837,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launch(game: GameApp, boostMode: BoostMode) {
-        // Mute notifications first, if the user allowed it and it is switched on.
-        if (boostMode.silences && prefs.getBoolean(KEY_DND, true) && DndController.hasAccess(this)) {
-            DndController.set(this, true, boostMode.dndFilter)
-            refreshToolStates()
-        }
-        prefs.edit().putString(KEY_LAST, game.packageName).apply()
-        if (!GameLauncher.launch(this, game.packageName)) {
+        if (!BoostFlow.launchGame(this, game.packageName, boostMode)) {
             Toast.makeText(this, "Couldn't open ${game.label}.", Toast.LENGTH_LONG).show()
         }
+        refreshToolStates()
     }
 
     private companion object {
@@ -716,6 +850,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_DND = "opt_dnd"
         const val KEY_NET = "opt_net"
         const val KEY_OPEN = "opt_open"
+        const val KEY_SETUP_ASKED = "setup_asked"
         val STROKE_IDLE = 0x40FFFFFF
     }
 }

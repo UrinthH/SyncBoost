@@ -3,10 +3,8 @@ package com.syncboost.app
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -38,7 +36,7 @@ class BoostBackgroundView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     /** 0..1: overall brightness. Kept below 1 so the buttons on top stay easy to read. */
-    var intensity = 0.65f
+    var intensity = 0.5f
 
     private val density = resources.displayMetrics.density
     private val random = Random(7)
@@ -65,9 +63,6 @@ class BoostBackgroundView @JvmOverloads constructor(
         strokeCap = Paint.Cap.ROUND
     }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val bandPaths = ArrayList<Path>()
-    private val bandShaders = ArrayList<LinearGradient>()
     private val blurActive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     private var cx = 0f
@@ -155,42 +150,6 @@ class BoostBackgroundView @JvmOverloads constructor(
             intArrayOf(Color.argb(120, 47, 155, 255), Color.argb(0, 47, 155, 255)),
             null, Shader.TileMode.CLAMP
         ).also { it.setLocalMatrix(squash) }
-        buildBands(w.toFloat(), h.toFloat())
-    }
-
-    /** Diagonal light bands in the top-left and bottom-right corners, like beams of blue light. */
-    private fun buildBands(w: Float, h: Float) {
-        bandPaths.clear()
-        bandShaders.clear()
-        val slope = 0.62f
-        val spans = arrayOf(floatArrayOf(0.07f, 0.13f), floatArrayOf(0.17f, 0.20f))
-        val flip = Matrix().apply { setRotate(180f, w / 2f, h / 2f) }
-        for (corner in 0..1) {
-            for (span in spans) {
-                val d1 = span[0] * w
-                val d2 = span[1] * w
-                val path = Path().apply {
-                    moveTo(d1, 0f)
-                    lineTo(d2, 0f)
-                    lineTo(0f, d2 * slope)
-                    lineTo(0f, d1 * slope)
-                    close()
-                }
-                val colors = intArrayOf(Color.argb(150, 47, 155, 255), Color.argb(0, 36, 196, 255))
-                if (corner == 0) {
-                    bandPaths.add(path)
-                    bandShaders.add(
-                        LinearGradient(0f, 0f, d2, d2 * slope, colors, null, Shader.TileMode.CLAMP)
-                    )
-                } else {
-                    path.transform(flip)
-                    bandPaths.add(path)
-                    bandShaders.add(
-                        LinearGradient(w, h, w - d2, h - d2 * slope, colors, null, Shader.TileMode.CLAMP)
-                    )
-                }
-            }
-        }
     }
 
     // ---- Simulation ------------------------------------------------------------------
@@ -251,14 +210,6 @@ class BoostBackgroundView @JvmOverloads constructor(
 
         glowPaint.alpha = (255f * (0.25f + 0.75f * boostLevel) * bright).toInt().coerceIn(0, 255)
         canvas.drawRect(0f, 0f, w, h, glowPaint)
-
-        // Corner light bands, breathing slowly.
-        for (i in bandPaths.indices) {
-            bandPaint.shader = bandShaders[i]
-            val breathe = 0.65f + 0.35f * sin(clock * 0.8f + i * 1.3f)
-            bandPaint.alpha = (255f * breathe * fade * (0.8f + 0.5f * boostLevel)).toInt().coerceIn(0, 255)
-            canvas.drawPath(bandPaths[i], bandPaint)
-        }
 
         // Work out where every ring is.
         for (i in 0 until RINGS) {

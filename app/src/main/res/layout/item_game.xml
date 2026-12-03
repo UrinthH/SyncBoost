@@ -3,36 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    app:cardBackgroundColor="#D010203C"
-    app:cardCornerRadius="18dp"
+    app:cardBackgroundColor="#E60B1322"
+    app:cardCornerRadius="12dp"
     app:cardElevation="0dp"
-    app:strokeColor="#40FFFFFF"
+    app:strokeColor="#26FFFFFF"
     app:strokeWidth="2dp">
 
-    <FrameLayout
+    <ImageView
+        android:id="@+id/gameIcon"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:padding="6dp"
+        android:scaleType="fitCenter" />
 
-        <ImageView
-            android:id="@+id/gameIcon"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:padding="8dp"
-            android:scaleType="fitCenter" />
-
-        <ImageView
-            android:id="@+id/badge"
-            android:layout_width="14dp"
-            android:layout_height="14dp"
-            android:layout_gravity="top|end"
-            android:layout_margin="4dp"
-            android:alpha="0"
-            android:background="@drawable/bg_badge"
-            android:importantForAccessibility="no"
-            android:padding="3dp"
-            android:src="@drawable/ic_check"
-            android:tint="#FFFFFF" />
-
-    </FrameLayout>
 </com.google.android.material.card.MaterialCardView>
