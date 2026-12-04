@@ -19,7 +19,7 @@ object LagWatch {
         val level: Level,
         val title: String,
         val lines: List<String>,
-        /** True when clearing background apps again would help right now. */
+        /** True when clearing background apps again could help: only low memory, never heat. */
         val needsClear: Boolean
     )
 
@@ -77,7 +77,7 @@ object LagWatch {
             level,
             title,
             listOf("RAM free ${ram.availMb} MB", "Heat ${temp.toInt()}°C · $heat", pingLine),
-            needsClear = low || throttling || soon
+            needsClear = low
         )
     }
 }

@@ -5,8 +5,8 @@ import android.graphics.Color
 /** The colours used by the custom-drawn views, so the whole app stays on one palette. */
 object Palette {
     val ACCENT = Color.rgb(255, 122, 24)
-    val ACCENT_DEEP = Color.rgb(36, 99, 255)
-    val ACCENT_LIGHT = Color.rgb(36, 196, 255)
+    val ACCENT_DEEP = Color.rgb(214, 62, 10)
+    val ACCENT_LIGHT = Color.rgb(255, 178, 64)
     val CYAN = Color.rgb(34, 211, 238)
     val VIOLET = Color.rgb(139, 108, 255)
     val GREEN = Color.rgb(34, 229, 139)

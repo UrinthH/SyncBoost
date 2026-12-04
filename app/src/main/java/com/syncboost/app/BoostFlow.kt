@@ -13,6 +13,7 @@ object BoostFlow {
     const val KEY_LAST = "last_game"
     const val KEY_DND = "opt_dnd"
     const val KEY_GUARD = "opt_guard"
+    const val KEY_PANEL = "opt_panel"
 
     // ApplicationInfo.FLAG_STOPPED: the app is already stopped, so there is nothing to force-stop.
     private const val FLAG_STOPPED = 1 shl 21
@@ -62,6 +63,7 @@ object BoostFlow {
             val pkg = app.packageName
             if (pkg == context.packageName || pkg == keepPackage) continue
             if (pkg == homePkg || pkg == imePkg || pkg !in launchable) continue
+            if (Protected.isProtected(pkg, keepPackage)) continue
             val isSystem = app.flags and
                 (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             if (isSystem) continue

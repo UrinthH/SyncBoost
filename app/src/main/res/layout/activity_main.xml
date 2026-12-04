@@ -23,14 +23,14 @@
         <LinearLayout
             android:id="@+id/tray"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:layout_marginStart="24dp"
-            android:layout_marginTop="-8dp"
+            android:layout_marginTop="-4dp"
             android:layout_marginEnd="24dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="26dp"
-            android:paddingTop="2dp"
+            android:paddingTop="4dp"
             android:paddingEnd="26dp">
 
         <ImageButton
@@ -319,6 +319,22 @@
                             android:textSize="10sp" />
 
                         <TextView
+                            android:id="@+id/toolVolume"
+                            android:layout_width="wrap_content"
+                            android:layout_height="22dp"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-condensed"
+                            android:gravity="center"
+                            android:letterSpacing="0.06"
+                            android:paddingHorizontal="10dp"
+                            android:text="Volume+"
+                            android:textColor="@color/text_primary"
+                            android:textSize="10sp" />
+
+                        <TextView
                             android:id="@+id/toolAudio"
                             android:layout_width="wrap_content"
                             android:layout_height="22dp"
@@ -330,7 +346,39 @@
                             android:gravity="center"
                             android:letterSpacing="0.06"
                             android:paddingHorizontal="10dp"
-                            android:text="Audio"
+                            android:text="Delay"
+                            android:textColor="@color/text_primary"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/toolVoice"
+                            android:layout_width="wrap_content"
+                            android:layout_height="22dp"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-condensed"
+                            android:gravity="center"
+                            android:letterSpacing="0.06"
+                            android:paddingHorizontal="10dp"
+                            android:text="Voice"
+                            android:textColor="@color/text_primary"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/toolPanel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="22dp"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-condensed"
+                            android:gravity="center"
+                            android:letterSpacing="0.06"
+                            android:paddingHorizontal="10dp"
+                            android:text="Panel"
                             android:textColor="@color/text_primary"
                             android:textSize="10sp" />
 

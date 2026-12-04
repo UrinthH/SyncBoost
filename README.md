@@ -27,6 +27,17 @@ Boost & Play starts a foreground service with a notification. Android doesn't cl
 
 The **Game files** tool opens the selected game's settings files (UserCustom.ini, Active.sav and other .ini/.sav files under `Saved`). You connect the game's folder once with the system folder picker (Android > data > the game's package). You can edit text files, do same-length find & replace in binary files (text or hex), back up everything, and restore. Every write is backed up first. This works on Android 10 to 12; Android 13 and newer block apps from opening other apps' data folders. SyncBoost does not ship any "120 FPS" values: whether a value works depends on the game and your phone, and the game may reset it. Editing game files can get an account restricted. It does not touch .pak files.
 
+
+### Game panel, sound and voice
+
+- **Game panel**: a small round button that floats over the game (it needs "Display over other apps", asked in Setup). Its ring is green, amber or red with Lag Watch. Tap it for RAM, heat and ping and four actions: Clear RAM, Volume, Mute, Hide. Drag it anywhere.
+- **Volume+**: loudness gain and a sound shape (footsteps and shots, heavy bass, clear voices) using Android's own audio effects on the whole output. It turns on with the game and off when the guard stops. Some phones and games ignore effects on the whole output; the app says so when that happens.
+- **Voice**: records 4 seconds and plays it back as Deep, High, Robot or Echo. It can't change your voice inside PUBG voice chat (Android doesn't allow it). The microphone permission is asked only when you press Record.
+
+### Why a game could close
+
+Boosting used to clear all apps again every 12 to 20 seconds while you played. On a phone with little memory that made apps restart again and again, and Android could close the game. Now nothing is cleared for the first minute, at most three clears happen after that, two minutes or more apart, and only when memory is really low. Heat never triggers a clear. Apps from the game's own publisher, Google Play services and Discord are never stopped.
+
 ## What it can't do
 
 SyncBoost can't make a weak phone faster, and it won't promise extra FPS. It frees memory and removes distractions, nothing more.

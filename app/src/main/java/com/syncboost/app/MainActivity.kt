@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -13,10 +14,14 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -139,6 +144,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.toolClear).setOnClickListener { toolClearRam() }
         findViewById<View>(R.id.toolNet).setOnClickListener { toolNetwork() }
         findViewById<View>(R.id.toolAudio).setOnClickListener { toolAudio() }
+        findViewById<View>(R.id.toolVolume).setOnClickListener { toolVolume() }
+        findViewById<View>(R.id.toolVoice).setOnClickListener { toolVoice() }
+        findViewById<View>(R.id.toolPanel).setOnClickListener { toolPanel() }
         toolLagLabel.setOnClickListener { toolAntiLag() }
         findViewById<View>(R.id.toolStorage).setOnClickListener { toolStorage() }
         findViewById<View>(R.id.toolConfig).setOnClickListener { toolConfig() }
@@ -538,9 +546,10 @@ class MainActivity : AppCompatActivity() {
             "Check network before launch",
             "Open the game when boost finishes",
             "Keep SyncBoost running while I play (guard)",
-            "Pause background sync while I play"
+            "Pause background sync while I play",
+            "Show the game panel while I play"
         )
-        val keys = arrayOf(KEY_DND, KEY_NET, KEY_OPEN, BoostFlow.KEY_GUARD, KEY_SYNC)
+        val keys = arrayOf(KEY_DND, KEY_NET, KEY_OPEN, BoostFlow.KEY_GUARD, KEY_SYNC, BoostFlow.KEY_PANEL)
         val checked = BooleanArray(keys.size) { prefs.getBoolean(keys[it], true) }
         val builder = MaterialAlertDialogBuilder(this)
             .setTitle("Advanced")
@@ -585,6 +594,7 @@ class MainActivity : AppCompatActivity() {
             "Usage access: ${mark(SetupStatus.usageAccess(this))}",
             "Keep running in background: ${mark(SetupStatus.batteryUnrestricted(this))}",
             "Notifications: ${mark(SetupStatus.notifications(this))}",
+            "Game panel (display over other apps): ${mark(SetupStatus.overlay(this))}",
             "Mute notifications while playing: ${mark(DndController.hasAccess(this))}"
         )
         MaterialAlertDialogBuilder(this)
@@ -595,6 +605,7 @@ class MainActivity : AppCompatActivity() {
                     1 -> openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS)
                     2 -> askBatteryExemption()
                     3 -> askNotifications()
+                    4 -> askOverlay()
                     else -> DndController.openAccessSettings(this)
                 }
             }
@@ -785,6 +796,177 @@ class MainActivity : AppCompatActivity() {
         builder.show()
     }
 
+    private fun askOverlay() {
+        if (SetupStatus.overlay(this)) {
+            Toast.makeText(this, "Already allowed.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Game panel")
+            .setMessage(
+                "The game panel is a small button that floats over your game. Tap it to see " +
+                    "Lag Watch and use Clear RAM, Volume and Mute without leaving the game. " +
+                    "Android needs your permission to show something over other apps. " +
+                    "SyncBoost only draws that one button and panel."
+            )
+            .setPositiveButton("Allow") { _, _ ->
+                openSettings(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.fromParts("package", packageName, null)
+                )
+            }
+            .setNegativeButton("Not now", null)
+            .show()
+    }
+
+    /** Shows or hides the panel now, so you can see it without starting a game. */
+    private fun toolPanel() {
+        if (!SetupStatus.overlay(this)) {
+            askOverlay()
+            return
+        }
+        if (GamePanel.shown) {
+            GamePanel.hide()
+            setStatus("Game panel hidden", Palette.AMBER)
+        } else {
+            GamePanel.show(applicationContext, games.getOrNull(selected)?.packageName ?: "")
+            setStatus("Game panel is floating. Open any app to see it.", Palette.GREEN)
+        }
+    }
+
+    private fun radios(labels: List<String>, checked: Int, onPick: (Int) -> Unit): RadioGroup {
+        val group = RadioGroup(this)
+        for ((i, label) in labels.withIndex()) {
+            group.addView(RadioButton(this).apply {
+                id = View.generateViewId()
+                text = label
+                isChecked = i == checked
+                setOnClickListener { onPick(i) }
+            })
+        }
+        return group
+    }
+
+    private fun toolVolume() {
+        val d = resources.displayMetrics.density
+        val levels = AudioBoost.Level.values()
+        val tunes = AudioBoost.Tune.values()
+        var level = AudioBoost.level(this)
+        var tune = AudioBoost.tune(this)
+
+        val status = TextView(this).apply {
+            setTextColor(Palette.DIM)
+            textSize = 12f
+            setPadding(0, (10 * d).toInt(), 0, 0)
+        }
+        fun commit() {
+            AudioBoost.apply(this, level, tune)
+            status.text = AudioBoost.statusText(this)
+        }
+        fun label(text: String) = TextView(this).apply {
+            this.text = text
+            setTextColor(Palette.ACCENT_LIGHT)
+            textSize = 12f
+            setPadding(0, (8 * d).toInt(), 0, (2 * d).toInt())
+        }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding((24 * d).toInt(), (4 * d).toInt(), (24 * d).toInt(), 0)
+            addView(label("VOLUME"))
+            addView(radios(levels.map { it.label }, level.ordinal) { level = levels[it]; commit() })
+            addView(label("SOUND"))
+            addView(radios(tunes.map { it.label }, tune.ordinal) { tune = tunes[it]; commit() })
+            addView(status)
+        }
+        status.text = AudioBoost.statusText(this)
+        val scroll = android.widget.ScrollView(this).apply { addView(box) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Volume and sound")
+            .setView(scroll)
+            .setPositiveButton("Done", null)
+            .setNeutralButton("Heads up") { _, _ ->
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("Heads up")
+                    .setMessage(
+                        "Start on Low. Loud sound can damage your hearing and small speakers, " +
+                            "and High can crackle. Pick a level, then play music to hear it right " +
+                            "away. It turns on with your game and off when the guard stops. " +
+                            "Some phones and games ignore this kind of effect, and then SyncBoost " +
+                            "says so instead of pretending."
+                    )
+                    .setPositiveButton("Got it", null)
+                    .show()
+            }
+            .show()
+    }
+
+    private var recording: ShortArray? = null
+
+    private fun toolVoice() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Voice changer")
+            .setMessage(
+                "Record 4 seconds, then pick a voice to hear it back on your phone or earphones. " +
+                    "Android doesn't let one app change your voice inside another app's voice " +
+                    "chat, so this can't change how teammates hear you in PUBG. It is for trying " +
+                    "voices. Nothing is saved or sent anywhere."
+            )
+            .setPositiveButton("Record") { _, _ -> startRecording() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun startRecording() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Recording…")
+            .setMessage("Speak now (4 seconds).")
+            .setCancelable(false)
+            .show()
+        executor.execute {
+            val pcm = VoiceChanger.record(4)
+            runOnUiThread {
+                dialog.dismiss()
+                if (gone()) return@runOnUiThread
+                if (pcm == null) {
+                    Toast.makeText(this, "Couldn't use the microphone.", Toast.LENGTH_LONG).show()
+                } else {
+                    recording = pcm
+                    pickVoice()
+                }
+            }
+        }
+    }
+
+    private fun pickVoice() {
+        val effects = VoiceChanger.Effect.values()
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Pick a voice")
+            .setItems(effects.map { it.label }.toTypedArray()) { _, which ->
+                val pcm = recording ?: return@setItems
+                executor.execute { VoiceChanger.play(effects[which], pcm) }
+                pickVoice()
+            }
+            .setNeutralButton("Record again") { _, _ -> startRecording() }
+            .setPositiveButton("Done", null)
+            .show()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_MIC && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            startRecording()
+        }
+    }
+
     private fun toolConfig() {
         val game = games.getOrNull(selected)
         if (game == null) {
@@ -936,6 +1118,7 @@ class MainActivity : AppCompatActivity() {
         const val KEY_SYNC = "opt_sync"
         const val KEY_OPEN = "opt_open"
         const val KEY_SETUP_ASKED = "setup_asked"
+        const val REQ_MIC = 6
         val STROKE_IDLE = 0x40FFFFFF
     }
 }

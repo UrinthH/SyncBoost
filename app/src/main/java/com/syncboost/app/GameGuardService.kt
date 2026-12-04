@@ -39,6 +39,7 @@ class GameGuardService : Service() {
     private var alive = false
     private var strict = false
     private var pausedSync = false
+    private var autoClears = 0
 
     @Volatile private var busy = false
     @Volatile private var ping: Int? = null
@@ -64,6 +65,7 @@ class GameGuardService : Service() {
         lastClear = 0L
         lastPingAt = 0L
         freedTotal = 0L
+        autoClears = 0
         lastText = ""
         ServiceCompat.startForeground(
             this, NOTIF_ID, notification("Starting…"),
@@ -72,6 +74,11 @@ class GameGuardService : Service() {
         if (intent.getBooleanExtra(EXTRA_PAUSE_SYNC, false)) {
             SyncPause.pause(this)
             pausedSync = true
+        }
+        AudioBoost.applySaved(this)
+        val prefs = getSharedPreferences(BoostFlow.PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(BoostFlow.KEY_PANEL, true) && SetupStatus.overlay(this)) {
+            GamePanel.show(applicationContext, game)
         }
         active = true
         alive = true
@@ -92,8 +99,12 @@ class GameGuardService : Service() {
             val reading = LagWatch.read(this@GameGuardService, ping, pingKnown, strict)
             val gap = if (strict) CLEAR_GAP_STRICT_MS else CLEAR_GAP_MS
 
-            if (reading.needsClear && !busy && now - lastClear > gap) {
+            val loaded = now - startedAt > GRACE_MS
+            if (reading.needsClear && loaded && autoClears < MAX_AUTO_CLEARS &&
+                !busy && now - lastClear > gap
+            ) {
                 busy = true
+                autoClears++
                 lastClear = now
                 worker.execute {
                     try {
@@ -129,6 +140,8 @@ class GameGuardService : Service() {
 
     override fun onDestroy() {
         if (pausedSync) SyncPause.restore(this)
+        GamePanel.hide()
+        AudioBoost.release()
         alive = false
         active = false
         handler.removeCallbacks(tick)
@@ -184,8 +197,12 @@ class GameGuardService : Service() {
         private const val NOTIF_ID = 17
 
         private const val TICK_MS = 4000L
-        private const val CLEAR_GAP_MS = 20_000L
-        private const val CLEAR_GAP_STRICT_MS = 12_000L
+        // The game is still loading for the first minute, and clearing apps over and over made
+        // some phones close the game, so in-game clears are rare: at most three, well apart.
+        private const val GRACE_MS = 60_000L
+        private const val CLEAR_GAP_MS = 120_000L
+        private const val CLEAR_GAP_STRICT_MS = 90_000L
+        private const val MAX_AUTO_CLEARS = 3
         private const val PING_EVERY_MS = 30_000L
         private const val MAX_RUN_MS = 3L * 60L * 60L * 1000L
 

@@ -17,7 +17,7 @@ object BoostEngine {
     /**
      * Asks Android to stop the background processes of every user-installed app that has
      * a launcher icon (never system apps, never SyncBoost, never [keepPackage], which is the
-     * game about to be opened). This is blocking: call it from a background thread.
+     * game about to be opened, and never anything in [Protected]). This is blocking: call it from a background thread.
      */
     fun boost(context: Context, keepPackage: String?, mode: BoostMode = BoostMode.SMART): Result {
         val before = DeviceStatus.ram(context).availMb
@@ -45,6 +45,7 @@ object BoostEngine {
             val isSystem = app.flags and
                 (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
             if (isSystem) continue
+            if (Protected.isProtected(pkg, keepPackage)) continue
             am.killBackgroundProcesses(pkg)
             count++
         }

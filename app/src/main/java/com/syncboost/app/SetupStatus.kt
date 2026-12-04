@@ -35,6 +35,9 @@ object SetupStatus {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
+    /** "Display over other apps": needed for the in-game panel. */
+    fun overlay(context: Context): Boolean = Settings.canDrawOverlays(context)
+
     fun notifications(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
 
